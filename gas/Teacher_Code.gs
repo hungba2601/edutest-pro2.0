@@ -459,6 +459,8 @@ function doGet(e) {
           return handleAddStudent(payload);
         case "transferStudentClass":
           return handleTransferStudentClass(payload);
+        case "updateTeacherClasses":
+          return handleUpdateTeacherClasses(payload);
         case "ensureDeThiColumns":
           const ssEnsure = getSpreadsheet();
           ensureDeThiSheetColumns(ssEnsure.getSheetByName(SHEETS.DETHI));
@@ -567,6 +569,9 @@ function doPost(e) {
 
       case "transferStudentClass":
         return handleTransferStudentClass(payload);
+
+      case "updateTeacherClasses":
+        return handleUpdateTeacherClasses(payload);
 
       case "ensureDeThiColumns":
         const ssEnsurePost = getSpreadsheet();
@@ -3586,5 +3591,35 @@ function handleTransferStudentClass(payload) {
       success: false,
       message: "Lỗi chuyển lớp trên Sheet Giáo viên: " + err.toString()
     });
+  }
+}
+
+/**
+ * Cập nhật danh sách lớp giảng dạy cho Giáo viên trên Sheet DATA_GIAOVIEN
+ */
+function handleUpdateTeacherClasses(payload) {
+  try {
+    const ss = getSpreadsheet();
+    const sheetGV = ss.getSheetByName(SHEETS.GIAOVIEN);
+    if (!sheetGV) return createJsonResponse({ success: false, message: "Không tìm thấy Sheet DATA_GIAOVIEN!" });
+
+    const usernameGV = String(payload.usernameGV || "").trim();
+    const lopGiangDay = String(payload.lopGiangDay || "").trim();
+    if (!usernameGV) return createJsonResponse({ success: false, message: "Thiếu mã tài khoản giáo viên!" });
+
+    ensureGiaoVienSheetColumns(sheetGV);
+    const cols = getGiaoVienColMap(sheetGV);
+    const data = sheetGV.getDataRange().getValues();
+
+    for (let i = 1; i < data.length; i++) {
+      if (isSameTeacherAccount(data[i][cols.colUser], usernameGV)) {
+        sheetGV.getRange(i + 1, cols.colClass + 1).setValue(lopGiangDay);
+        return createJsonResponse({ success: true, message: "Đã cập nhật danh sách lớp giảng dạy thành công!" });
+      }
+    }
+
+    return createJsonResponse({ success: false, message: "Không tìm thấy thông tin Giáo viên trên hệ thống!" });
+  } catch (err) {
+    return createJsonResponse({ success: false, message: "Lỗi cập nhật lớp giảng dạy: " + err.toString() });
   }
 }

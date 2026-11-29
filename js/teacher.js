@@ -5663,6 +5663,15 @@ if (btnRefreshExams) {
   btnRefreshExams.addEventListener("click", () => loadTeacherExams(true));
 }
 
+function formatNetworkErrorMessage(err, targetUrl) {
+  const rawMsg = err && err.message ? err.message : String(err || "");
+  if (rawMsg.includes("Failed to fetch") || rawMsg.includes("NetworkError") || rawMsg.includes("Load failed") || rawMsg.includes("abort")) {
+    const urlHint = targetUrl ? ` (${targetUrl.slice(0, 45)}...)` : "";
+    return `Không thể kết nối đến Web App Google Sheets${urlHint}! Vui lòng kiểm tra lại: (1) URL Web App đã được dán đúng chưa (bấm nút "Google Sheet Cá Nhân" ở thanh menu). (2) Trong Apps Script đã chọn Triển khai với quyền "Ai có quyền truy cập: Bất kỳ ai" (Anyone) chưa.`;
+  }
+  return rawMsg || "Lỗi kết nối máy chủ Google Sheets!";
+}
+
 async function toggleExamStatusApi(maDe, newStatus) {
   const targetServer = getTeacherPersonalServerUrl() || API_URL;
   const usernameGV = currentTeacher?.username || "";
@@ -5696,8 +5705,11 @@ async function toggleExamStatusApi(maDe, newStatus) {
     if (getText && !getText.trim().startsWith("<")) {
       return JSON.parse(getText);
     }
+    if (getText && getText.trim().startsWith("<")) {
+      return { success: false, message: "Web App Google Sheets trả về trang HTML thay vì JSON (URL bị 404 hoặc chưa cấp quyền 'Bất kỳ ai'). Vui lòng kiểm tra lại URL máy chủ!" };
+    }
   } catch (getErr) {
-    return { success: false, message: getErr.message };
+    return { success: false, message: formatNetworkErrorMessage(getErr, targetServer) };
   }
 
   return { success: true };
@@ -5736,8 +5748,11 @@ async function toggleExamReviewPermissionApi(maDe, choXemLaiBai) {
     if (getText && !getText.trim().startsWith("<")) {
       return JSON.parse(getText);
     }
+    if (getText && getText.trim().startsWith("<")) {
+      return { success: false, message: "Web App Google Sheets trả về trang HTML thay vì JSON (URL bị 404 hoặc chưa cấp quyền 'Bất kỳ ai'). Vui lòng kiểm tra lại URL máy chủ!" };
+    }
   } catch (getErr) {
-    return { success: false, message: getErr.message };
+    return { success: false, message: formatNetworkErrorMessage(getErr, targetServer) };
   }
 
   return { success: true };
@@ -5775,8 +5790,11 @@ async function deleteExamApi(maDe) {
     if (getText && !getText.trim().startsWith("<")) {
       return JSON.parse(getText);
     }
+    if (getText && getText.trim().startsWith("<")) {
+      return { success: false, message: "Web App Google Sheets trả về trang HTML thay vì JSON (URL bị 404 hoặc chưa cấp quyền 'Bất kỳ ai'). Vui lòng kiểm tra lại URL máy chủ!" };
+    }
   } catch (getErr) {
-    return { success: false, message: getErr.message };
+    return { success: false, message: formatNetworkErrorMessage(getErr, targetServer) };
   }
 
   return { success: true };
