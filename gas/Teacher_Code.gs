@@ -21,7 +21,7 @@
 const SPREADSHEET_URL = ""; 
 
 // PHIÊN BẢN BACKEND HIỆN TẠI DÀNH CHO GIÁO VIÊN (DẠNG SỐ: 2.1, 2.2, 2.3, 2.4,...)
-const TEACHER_BACKEND_VERSION = "2.9"; 
+const TEACHER_BACKEND_VERSION = "3.0"; 
 
 // ĐỊNH NGHĨA TÊN CÁC SHEET DỮ LIỆU
 const SHEETS = {
@@ -2164,11 +2164,13 @@ function handleGetStudentExams(payload) {
         const safeTuLuan = {
           linkForm: rawTuLuan.linkForm || "",
           noiDung: rawTuLuan.noiDung || "",
+          hinhAnh: rawTuLuan.hinhAnh || "",
           danhSachCauHoi: (rawTuLuan.danhSachCauHoi || []).map((eq, eqIdx) => {
             const eqItem = {
               id: eq.id || (eqIdx + 1),
               noiDung: eq.noiDung,
-              diem: eq.diem !== undefined ? eq.diem : 1
+              diem: eq.diem !== undefined ? eq.diem : 1,
+              hinhAnh: eq.hinhAnh || ""
             };
             if (daLam && choXemLaiBai) {
               eqItem.dapAn = eq.dapAn || eq.dapAnDung || "";
@@ -2578,6 +2580,7 @@ function handleSubmitExam(payload) {
           id: qNum,
           noiDung: qObj.noiDung || (qNum === 1 && examTuLuan.noiDung ? examTuLuan.noiDung : `Câu hỏi tự luận ${qNum}`),
           diem: qObj.diem !== undefined ? qObj.diem : 0,
+          hinhAnh: qObj.hinhAnh || "",
           baiLam: ansText,
           dapAn: choXemLaiBai ? essayAnsKey : ""
         });

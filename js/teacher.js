@@ -2755,11 +2755,37 @@ function renderEssayQuestionsEditor() {
 
   if (!parsedEssayQuestions || parsedEssayQuestions.length === 0) {
     container.innerHTML = `
-      <div style="padding: 1.25rem; border: 1.5px dashed #cbd5e1; border-radius: 12px; text-align: center; color: #64748b; font-size: 0.88rem; background: #f8fafc;">
-        <p style="margin: 0 0 0.35rem 0; font-weight: 600; color: #475569;">Chưa có câu hỏi tự luận nào.</p>
-        <span>Bấm nút <strong>"+ Thêm Câu Tự Luận"</strong> ở góc phải hoặc tải file Word/PDF có Phần Tự Luận lên để hệ thống tự động bóc tách.</span>
+      <div id="essayEmptyDropzone" tabindex="0" style="padding: 1.5rem; border: 2px dashed #94a3b8; border-radius: 12px; text-align: center; color: #64748b; font-size: 0.88rem; background: #f8fafc; cursor: pointer; transition: all 0.2s;">
+        <div style="font-size: 1.6rem; margin-bottom: 0.35rem;">🖼️ ✍️</div>
+        <p style="margin: 0 0 0.35rem 0; font-weight: 700; color: #334155; font-size: 0.95rem;">Chưa có câu hỏi tự luận nào.</p>
+        <span style="display: block; margin-bottom: 0.65rem; color: #64748b;">Bấm nút <strong>"+ Thêm Câu Tự Luận"</strong> ở góc phải, hoặc <strong>nhấn Ctrl+V để dán ảnh bảng tính/sơ đồ</strong> trực tiếp vào đây để tự động tạo câu hỏi!</span>
+        <button type="button" class="btn-secondary-sm" id="btnEmptyAddEssay" style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #059669; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; pointer-events: none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          <span>+ Thêm Câu Tự Luận</span>
+        </button>
       </div>
     `;
+    const emptyDz = document.getElementById("essayEmptyDropzone");
+    if (emptyDz) {
+      emptyDz.addEventListener("click", () => { addNewEssayQuestion(); });
+      emptyDz.addEventListener("paste", async (e) => {
+        const clipboardData = e.clipboardData || window.clipboardData;
+        if (!clipboardData || !clipboardData.items) return;
+        for (let i = 0; i < clipboardData.items.length; i++) {
+          const item = clipboardData.items[i];
+          if (item.type && item.type.indexOf("image") !== -1) {
+            e.preventDefault();
+            const file = item.getAsFile();
+            if (file) {
+              addNewEssayQuestion("Quan sát hình bên dưới và thực hiện yêu cầu:", 1, "");
+              const newIdx = parsedEssayQuestions.length - 1;
+              await handleAttachEssayImage(file, newIdx);
+            }
+            break;
+          }
+        }
+      });
+    }
     return;
   }
 
@@ -2771,6 +2797,37 @@ function renderEssayQuestionsEditor() {
     item.className = "essay-editor-item";
     item.dataset.index = idx;
     item.style.cssText = "background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 0.85rem 1rem;";
+
+    const imageHtml = eq.hinhAnh ? `
+      <div class="essay-image-card" style="margin: 0.55rem 0; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.65rem 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; flex-wrap: wrap; gap: 0.4rem;">
+          <span style="font-size: 0.8rem; font-weight: 700; color: #047857; display: flex; align-items: center; gap: 5px;">
+            <span>🖼️ Hình ảnh minh họa câu ${eq.id}</span>
+            <span style="font-size: 0.72rem; color: #64748b; font-weight: 500;">(Đã lưu kèm đề bài)</span>
+          </span>
+          <div style="display: flex; gap: 6px;">
+            <button type="button" class="btn-change-essay-image" data-index="${idx}" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🔄 Đổi ảnh</button>
+            <button type="button" class="btn-remove-essay-image" data-index="${idx}" style="background: #fef2f2; border: 1px solid #fecdd3; color: #dc2626; font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🗑️ Xóa ảnh</button>
+          </div>
+        </div>
+        <div style="text-align: center; background: #f8fafc; border-radius: 6px; padding: 0.4rem; border: 1px solid #e2e8f0;">
+          <img src="${eq.hinhAnh}" alt="Hình minh họa câu ${eq.id}" class="essay-image-preview-thumb" data-index="${idx}" style="max-height: 230px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in; display: inline-block;" title="Bấm vào để xem ảnh phóng to">
+        </div>
+      </div>
+    ` : `
+      <div class="essay-image-dropzone" data-index="${idx}" tabindex="0" title="Bấm để chọn file ảnh, hoặc bấm vào đây / vào ô đề bài rồi nhấn Ctrl+V để dán ảnh chụp màn hình" style="margin: 0.55rem 0; border: 1.5px dashed #94a3b8; border-radius: 8px; padding: 0.55rem 0.85rem; background: #f8fafc; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; cursor: pointer; transition: all 0.2s;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <div style="width: 32px; height: 32px; border-radius: 6px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0;">🖼️</div>
+          <div>
+            <div style="font-size: 0.82rem; font-weight: 700; color: #334155;">Dán ảnh minh họa (Ctrl+V) hoặc Bấm vào đây để chọn ảnh</div>
+            <div style="font-size: 0.73rem; color: #64748b;">Dán trực tiếp ảnh bảng tính Excel, sơ đồ, bảng số liệu từ Snipping Tool, Zalo, Word</div>
+          </div>
+        </div>
+        <button type="button" class="btn-browse-essay-image" data-index="${idx}" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; font-weight: 700; color: #0284c7; cursor: pointer; pointer-events: none;">
+          📁 Chọn ảnh
+        </button>
+      </div>
+    `;
 
     item.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
@@ -2787,10 +2844,12 @@ function renderEssayQuestionsEditor() {
           <span>Xóa câu này</span>
         </button>
       </div>
-      <div style="margin-bottom: 0.5rem;">
+      <div style="margin-bottom: 0.4rem;">
         <label style="font-size: 0.78rem; font-weight: 700; color: #475569; display: block; margin-bottom: 0.2rem;">Nội dung đề bài tự luận ${eq.id}:</label>
-        <textarea class="form-textarea essay-content-input" data-index="${idx}" rows="3" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Nhập nội dung đề bài câu hỏi tự luận ${eq.id}..." style="font-size: 0.9rem; width: 100%; box-sizing: border-box; background: #ffffff; border-radius: 8px; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(eq.noiDung || '')}</textarea>
+        <textarea class="form-textarea essay-content-input" data-index="${idx}" rows="3" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" placeholder="Nhập nội dung đề bài câu hỏi tự luận ${eq.id}... (Thầy/Cô có thể nhấn Ctrl+V trực tiếp vào đây để dán ảnh minh họa)" style="font-size: 0.9rem; width: 100%; box-sizing: border-box; background: #ffffff; border-radius: 8px; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(eq.noiDung || '')}</textarea>
       </div>
+      ${imageHtml}
+      <input type="file" class="essay-image-file-input" data-index="${idx}" accept="image/*" style="display: none;">
       <div style="margin-top: 0.5rem; background: #ecfdf5; border: 1.5px solid #a7f3d0; border-radius: 8px; padding: 0.6rem 0.85rem;">
         <label style="font-size: 0.8rem; font-weight: 700; color: #065f46; display: flex; align-items: center; gap: 5px; margin-bottom: 0.25rem;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -2835,6 +2894,23 @@ function renderEssayQuestionsEditor() {
         renderQuestionsPreview(parsedQuestions);
       }
     });
+    // Bắt sự kiện dán ảnh (Ctrl+V) vào ô textarea đề bài tự luận
+    tx.addEventListener("paste", async (e) => {
+      const clipboardData = e.clipboardData || window.clipboardData;
+      if (!clipboardData || !clipboardData.items) return;
+      for (let i = 0; i < clipboardData.items.length; i++) {
+        const item = clipboardData.items[i];
+        if (item.type && item.type.indexOf("image") !== -1) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            const idx = parseInt(tx.dataset.index);
+            await handleAttachEssayImage(file, idx);
+          }
+          break;
+        }
+      }
+    });
   });
 
   // Bắt sự kiện chỉnh sửa đáp án tự luận
@@ -2862,6 +2938,75 @@ function renderEssayQuestionsEditor() {
     });
   });
 
+  // Bắt sự kiện vùng Dropzone dán ảnh hoặc bấm để chọn ảnh
+  container.querySelectorAll(".essay-image-dropzone").forEach(dz => {
+    dz.addEventListener("click", () => {
+      const idx = dz.dataset.index;
+      const fileInp = container.querySelector(`.essay-image-file-input[data-index="${idx}"]`);
+      if (fileInp) fileInp.click();
+    });
+    dz.addEventListener("paste", async (e) => {
+      const clipboardData = e.clipboardData || window.clipboardData;
+      if (!clipboardData || !clipboardData.items) return;
+      for (let i = 0; i < clipboardData.items.length; i++) {
+        const item = clipboardData.items[i];
+        if (item.type && item.type.indexOf("image") !== -1) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            const idx = parseInt(dz.dataset.index);
+            await handleAttachEssayImage(file, idx);
+          }
+          break;
+        }
+      }
+    });
+  });
+
+  // Bắt sự kiện nút Đổi ảnh
+  container.querySelectorAll(".btn-change-essay-image").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = btn.dataset.index;
+      const fileInp = container.querySelector(`.essay-image-file-input[data-index="${idx}"]`);
+      if (fileInp) fileInp.click();
+    });
+  });
+
+  // Bắt sự kiện nút Xóa ảnh
+  container.querySelectorAll(".btn-remove-essay-image").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.index);
+      if (parsedEssayQuestions[idx]) {
+        delete parsedEssayQuestions[idx].hinhAnh;
+        renderEssayQuestionsEditor();
+        renderQuestionsPreview(parsedQuestions);
+        showToast("Đã xóa ảnh", "Đã gỡ ảnh minh họa của câu tự luận " + (idx + 1) + ".", "info", 2000);
+      }
+    });
+  });
+
+  // Bắt sự kiện input file khi chọn ảnh từ máy tính
+  container.querySelectorAll(".essay-image-file-input").forEach(inp => {
+    inp.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        const idx = parseInt(inp.dataset.index);
+        await handleAttachEssayImage(file, idx);
+      }
+    });
+  });
+
+  // Bắt sự kiện bấm vào ảnh thu nhỏ để phóng to
+  container.querySelectorAll(".essay-image-preview-thumb").forEach(img => {
+    img.addEventListener("click", () => {
+      const idx = parseInt(img.dataset.index);
+      if (parsedEssayQuestions[idx] && parsedEssayQuestions[idx].hinhAnh) {
+        window.openEduTestImageLightbox(parsedEssayQuestions[idx].hinhAnh, "Hình ảnh minh họa Câu " + (idx + 1) + " (Tự luận)");
+      }
+    });
+  });
+
+  // Bắt sự kiện nút Xóa câu tự luận
   container.querySelectorAll(".btn-delete-essay-item").forEach(btn => {
     btn.addEventListener("click", () => {
       const idx = parseInt(btn.dataset.index);
@@ -2871,6 +3016,21 @@ function renderEssayQuestionsEditor() {
       showToast("Đã xóa", "Đã xóa 1 câu hỏi tự luận.", "info", 2000);
     });
   });
+}
+
+
+async function handleAttachEssayImage(file, idx) {
+  if (!parsedEssayQuestions[idx] || !file) return;
+  try {
+    showToast("Đang xử lý ảnh", "Đang nén và đính kèm ảnh vào câu tự luận " + (idx + 1) + "...", "info", 2000);
+    const dataUrl = await compressImageToDataUrl(file, 850, 650, 0.78);
+    parsedEssayQuestions[idx].hinhAnh = dataUrl;
+    renderEssayQuestionsEditor();
+    renderQuestionsPreview(parsedQuestions);
+    showToast("Đính kèm thành công! 🖼️", "Đã lưu ảnh minh họa vào Câu " + (idx + 1) + " (Tự luận).", "success", 2500);
+  } catch (err) {
+    showToast("Lỗi xử lý ảnh", "Không thể nén ảnh: " + err.message, "error", 3500);
+  }
 }
 
 function addNewEssayQuestion(promptText = "", points = 1, answerText = "") {
@@ -3090,6 +3250,11 @@ function renderQuestionsPreview(questions) {
           <div class="q-prompt-editable q-essay-prompt" contenteditable="true" data-index="${eqIdx}" style="min-height: 48px; background: #ffffff; padding: 0.6rem 0.85rem; border-radius: 8px; border: 1px solid #e2e8f0; white-space: pre-wrap !important; word-break: break-word;">
             ${escapeHtml(eq.noiDung)}
           </div>
+          ${eq.hinhAnh ? `
+            <div style="margin-top: 0.5rem; text-align: center; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1px solid #e2e8f0;">
+              <img src="${eq.hinhAnh}" alt="Hình minh họa câu ${eq.id}" style="max-height: 240px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu ${eq.id} (Tự luận)')" title="Bấm vào để phóng to hình ảnh">
+            </div>
+          ` : ''}
         </div>
 
         <div style="margin-top: 0.5rem; background: #f0fdf4; border: 1.5px dashed #86efac; border-radius: 8px; padding: 0.55rem 0.85rem;">
@@ -7525,6 +7690,11 @@ function openStudentDetailModal(record) {
 
         <div style="font-size: 0.92rem; font-weight: 600; color: #1e293b; line-height: 1.5; margin-bottom: 0.85rem; padding: 0.6rem 0.85rem; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
           <strong>Đề bài:</strong> ${escapeHtml(prompt)}
+          ${(qObj.hinhAnh || (qNum === 1 && examTuLuan.hinhAnh)) ? `
+            <div style="margin-top: 0.6rem; text-align: center; background: #ffffff; border-radius: 6px; padding: 6px; border: 1px solid #cbd5e1;">
+              <img src="${qObj.hinhAnh || examTuLuan.hinhAnh}" alt="Hình minh họa câu ${qNum}" style="max-height: 260px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu ${qNum} (Tự luận)')" title="Bấm vào để xem ảnh phóng to">
+            </div>
+          ` : ''}
         </div>
 
         <div style="margin-top: 0.5rem;">

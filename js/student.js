@@ -1,3 +1,41 @@
+
+/**
+ * Mở modal phóng to hình ảnh minh họa cho học sinh (Lightbox)
+ */
+window.openStudentImageModal = function(imgSrc, titleText = "Hình ảnh minh họa") {
+  if (!imgSrc) return;
+  let modal = document.getElementById("studentImageLightboxModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "studentImageLightboxModal";
+    modal.style.cssText = "display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box; cursor: zoom-out;";
+    modal.innerHTML = `
+      <div style="position: relative; max-width: 95vw; max-height: 95vh; display: flex; flex-direction: column; align-items: center; cursor: default;" onclick="event.stopPropagation();">
+        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 0.5rem; color: #ffffff;">
+          <span id="studentLightboxTitle" style="font-weight: 700; font-size: 0.95rem;">${escapeHtml(titleText)}</span>
+          <button type="button" id="btnCloseStudentLightbox" style="background: rgba(255,255,255,0.2); border: none; color: #ffffff; width: 34px; height: 34px; border-radius: 50%; font-size: 1.25rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s;">✕</button>
+        </div>
+        <img id="studentLightboxImg" src="" alt="Hình ảnh minh họa" style="max-width: 100%; max-height: 85vh; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); object-fit: contain; background: #ffffff;">
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", () => { modal.style.display = "none"; });
+    const btnClose = modal.querySelector("#btnCloseStudentLightbox");
+    if (btnClose) btnClose.addEventListener("click", () => { modal.style.display = "none"; });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.style.display === "flex") {
+        modal.style.display = "none";
+      }
+    });
+  }
+
+  const titleEl = modal.querySelector("#studentLightboxTitle");
+  if (titleEl) titleEl.textContent = titleText;
+  const imgEl = modal.querySelector("#studentLightboxImg");
+  if (imgEl) imgEl.src = imgSrc;
+  modal.style.display = "flex";
+};
+
 /**
  * ============================================================================
  * STUDENT DASHBOARD & EXAM ROOM LOGIC - EDUTEST PRO 2.0
@@ -1638,6 +1676,11 @@ function renderExamQuestions(questions, essayData) {
           <span class="q-badge-type">Tự luận</span>
         </div>
         <div class="exam-q-title">${item.noiDung || "Chưa có nội dung đề bài."}</div>
+        ${item.hinhAnh ? `
+          <div class="exam-q-image-wrap" style="margin: 0.75rem 0; text-align: center; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #cbd5e1;">
+            <img src="${item.hinhAnh}" alt="Hình minh họa câu ${essayId}" class="student-exam-image" style="max-width: 100%; max-height: 400px; border-radius: 6px; object-fit: contain; cursor: zoom-in; display: inline-block;" onclick="window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu ${essayId} (Tự luận)')" title="Bấm vào để xem ảnh lớn hơn">
+          </div>
+        ` : ''}
         <div class="student-essay-textarea-wrap">
           <div class="student-essay-privacy-bar">
             <span class="essay-privacy-badge is-shielded" id="privacy_badge_${essayId}">
@@ -3704,7 +3747,14 @@ function openExamReviewModal() {
           </div>
           ${essayBadgeHtml}
         </div>
-        <div style="font-size: 0.95rem; font-weight: 600; color: #1e293b; margin-bottom: 0.75rem; line-height: 1.5; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(item.noiDung || "Chưa có đề bài.")}</div>
+        <div style="font-size: 0.95rem; font-weight: 600; color: #1e293b; margin-bottom: 0.75rem; line-height: 1.5; white-space: pre-wrap !important; word-break: break-word;">
+          ${escapeHtml(item.noiDung || "Chưa có đề bài.")}
+          ${item.hinhAnh ? `
+            <div style="margin: 0.65rem 0; text-align: center; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #cbd5e1;">
+              <img src="${item.hinhAnh}" alt="Hình minh họa câu ${essayId}" style="max-width: 100%; max-height: 380px; border-radius: 6px; object-fit: contain; cursor: zoom-in; display: inline-block;" onclick="window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu ${essayId} (Tự luận)')" title="Bấm vào để xem ảnh lớn hơn">
+            </div>
+          ` : ''}
+        </div>
         <div style="font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">✍️ Bài làm của bạn:</div>
         <div class="review-essay-student-ans">
           ${studentAnsText ? escapeHtml(studentAnsText) : '<em style="color: #94a3b8;">(Thí sinh chưa nhập câu trả lời cho câu hỏi này)</em>'}

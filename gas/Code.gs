@@ -3453,11 +3453,13 @@ function handleGetStudentExams(payload) {
         const safeTuLuan = {
           linkForm: rawTuLuan.linkForm || "",
           noiDung: rawTuLuan.noiDung || "",
+          hinhAnh: rawTuLuan.hinhAnh || "",
           danhSachCauHoi: (rawTuLuan.danhSachCauHoi || []).map((eq, eqIdx) => {
             const eqItem = {
               id: eq.id || (eqIdx + 1),
               noiDung: eq.noiDung,
-              diem: eq.diem !== undefined ? eq.diem : 1
+              diem: eq.diem !== undefined ? eq.diem : 1,
+              hinhAnh: eq.hinhAnh || ""
             };
             if (daLam && choXemLaiBai) {
               eqItem.dapAn = eq.dapAn || eq.dapAnDung || "";
@@ -3865,6 +3867,7 @@ function handleSubmitExam(payload) {
           id: qNum,
           noiDung: qObj.noiDung || (qNum === 1 && examTuLuan.noiDung ? examTuLuan.noiDung : `Câu hỏi tự luận ${qNum}`),
           diem: qObj.diem !== undefined ? qObj.diem : 0,
+          hinhAnh: qObj.hinhAnh || "",
           baiLam: ansText,
           dapAn: choXemLaiBai ? essayAnsKey : ""
         });
