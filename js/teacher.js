@@ -1,5 +1,39 @@
 
 /**
+ * Trộn thông minh danh sách đề từ máy chủ với bộ nhớ máy để bảo toàn đề có ảnh tự luận
+ */
+function mergeServerExamsWithLocalCache(serverExams, localExams) {
+  if (!localExams || localExams.length === 0) return serverExams || [];
+  if (!serverExams || serverExams.length === 0) return localExams || [];
+
+  const localMap = new Map();
+  localExams.forEach(e => {
+    if (e.maDe) localMap.set(e.maDe, e);
+  });
+
+  return serverExams.map(srv => {
+    const loc = localMap.get(srv.maDe);
+    if (!loc) return srv;
+
+    const srvImgCount = (srv.duLieuDe?.tuLuan?.danhSachCauHoi || []).filter(q => !!q.hinhAnh).length;
+    const locImgCount = (loc.duLieuDe?.tuLuan?.danhSachCauHoi || []).filter(q => !!q.hinhAnh).length;
+
+    // Nếu bản lưu trên máy có nhiều ảnh tự luận hơn bản trên server (do server lưu chậm hoặc bị nghẽn)
+    if (locImgCount > srvImgCount) {
+      console.log(`[Cache Bảo Toàn] Giữ nguyên đề thi ${srv.maDe} từ bộ nhớ máy (${locImgCount} ảnh > ${srvImgCount} ảnh server)`);
+      return { 
+        ...srv, 
+        duLieuDe: loc.duLieuDe, 
+        soCauTuLuan: loc.soCauTuLuan || srv.soCauTuLuan,
+        hasTuLuan: loc.hasTuLuan !== undefined ? loc.hasTuLuan : srv.hasTuLuan
+      };
+    }
+    return srv;
+  });
+}
+
+
+/**
  * Xử lý Xóa học sinh khi click icon thùng rác
  */
 async function handleDeleteStudentAction(u, name, btn) {
@@ -3173,8 +3207,11 @@ function compressImageToDataUrl(fileOrBlobOrUrl, maxW = 750, maxH = 550, quality
 
         let dataUrl = canvas.toDataURL("image/jpeg", quality);
         // Nếu base64 vẫn dài hơn 28000 ký tự (~21KB), nén sâu hơn ở mức 0.52
-        if (dataUrl.length > 28000) {
-          dataUrl = canvas.toDataURL("image/jpeg", 0.52);
+        if (dataUrl.length > 16000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.46);
+        }
+        if (dataUrl.length > 20000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.36);
         }
         resolve(dataUrl);
       } catch (err) {
@@ -3318,7 +3355,7 @@ async function handleAttachEssayImage(file, idx) {
   if (!parsedEssayQuestions[idx] || !file) return;
   try {
     showToast("Đang xử lý ảnh", "Đang nén và đính kèm ảnh vào câu tự luận " + (idx + 1) + "...", "info", 2000);
-    const dataUrl = await compressImageToDataUrl(file, 750, 550, 0.68);
+    const dataUrl = await compressImageToDataUrl(file, 660, 440, 0.55);
     parsedEssayQuestions[idx].hinhAnh = dataUrl;
     renderEssayQuestionsEditor();
     renderQuestionsPreview(parsedQuestions);
@@ -6109,7 +6146,7 @@ async function loadTeacherExams(isManualRefresh = false) {
 
   // 3. Nếu máy chủ phản hồi danh sách mới -> Cập nhật bảng và lưu cache
   if (loadedFromServer && loadedFromServer.length > 0) {
-    currentExamsList = loadedFromServer;
+    currentExamsList = mergeServerExamsWithLocalCache(loadedFromServer, currentExamsList);
     saveCachedExams(currentExamsList);
     renderTeacherExamsTable(currentExamsList, false);
     updateFilterExamDropdown(currentExamsList);

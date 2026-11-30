@@ -1,3 +1,51 @@
+
+/**
+ * Đọc chuỗi JSON đề thi hoàn chỉnh (tự động nối các cột nếu chuỗi vượt quá 45,000 ký tự)
+ */
+function readFullExamJson(row, jsonCol) {
+  if (!row || jsonCol < 0 || jsonCol >= row.length) return "";
+  let full = String(row[jsonCol] || "");
+  for (let c = jsonCol + 1; c < row.length; c++) {
+    const val = String(row[c] || "");
+    if (!val) break;
+    full += val;
+  }
+  return full;
+}
+
+/**
+ * Ghi chuỗi JSON đề thi vào Sheet (tự động chia nhỏ qua nhiều cột nếu chuỗi dài hơn 45,000 ký tự)
+ */
+function writeFullExamJson(sheet, rowNum, startCol1Based, jsonStr) {
+  const CHUNK_SIZE = 45000;
+  let s = String(jsonStr || "");
+
+  if (s.length <= CHUNK_SIZE) {
+    sheet.getRange(rowNum, startCol1Based).setValue(s);
+    if (sheet.getLastColumn() >= startCol1Based + 1) {
+      sheet.getRange(rowNum, startCol1Based + 1).setValue("");
+    }
+    return;
+  }
+
+  // Chuỗi dài hơn 45,000 ký tự -> Chia sang các cột liên tiếp J, K, L, M...
+  let currentCol = startCol1Based;
+  while (s.length > 0) {
+    const chunk = s.substring(0, CHUNK_SIZE);
+    sheet.getRange(rowNum, currentCol).setValue(chunk);
+    s = s.substring(CHUNK_SIZE);
+    currentCol++;
+  }
+
+  // Xóa các ô thừa phía sau nếu đề trước đó dài hơn
+  const lastCol = sheet.getLastColumn();
+  if (currentCol <= lastCol) {
+    for (let c = currentCol; c <= lastCol; c++) {
+      sheet.getRange(rowNum, c).setValue("");
+    }
+  }
+}
+
 /**
  * ============================================================================
  * BACKEND GOOGLE APPS SCRIPT (GAS) - HỆ THỐNG THI TRẮC NGHIỆM TRỰC TUYẾN
@@ -1843,7 +1891,7 @@ function handleGetSheetDataByUrl(payload) {
         if (!row[0]) continue;
         const cheDoXemText = String(row[cols.reviewCol] || "").trim();
         const cheDoXemDiemText = String(row[cols.scoreCol] || "").trim();
-        const jsonRaw = row[cols.jsonCol];
+        const jsonRaw = readFullExamJson(row, cols.jsonCol);
         let duLieuDeParsed = {};
         try {
           duLieuDeParsed = typeof jsonRaw === "string" ? JSON.parse(jsonRaw) : (jsonRaw || {});
@@ -2342,7 +2390,7 @@ function handleSaveExam(payload) {
           sheetDeThi.getRange(rowNum, cols.violationCol + 1).setValue(canhBaoViPhamText);
         }
         try {
-          sheetDeThi.getRange(rowNum, cols.jsonCol + 1).setValue(duLieuDeStr);
+          writeFullExamJson(sheetDeThi, rowNum, cols.jsonCol + 1, duLieuDeStr);
         } catch (setErr) {
           return createJsonResponse({
             success: false,
@@ -2371,7 +2419,7 @@ function handleSaveExam(payload) {
           sheetDeThi.getRange(rowNum, cols.violationCol + 1).setValue(canhBaoViPhamText);
         }
         try {
-          sheetDeThi.getRange(rowNum, cols.jsonCol + 1).setValue(duLieuDeStr);
+          writeFullExamJson(sheetDeThi, rowNum, cols.jsonCol + 1, duLieuDeStr);
         } catch (setErr) {
           return createJsonResponse({
             success: false,
@@ -2389,12 +2437,14 @@ function handleSaveExam(payload) {
     maDe = "DE_" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd_HHmmss") + "_" + Math.floor(Math.random() * 1000);
     let newRow = [];
     if (cols.violationCol !== -1) {
-      newRow = [maDe, tenKyThi, usernameGV, lopChoPhep, thoiGian, trangThai, cheDoXemText, cheDoXemDiemText, canhBaoViPhamText, duLieuDeStr];
+      newRow = [maDe, tenKyThi, usernameGV, lopChoPhep, thoiGian, trangThai, cheDoXemText, cheDoXemDiemText, canhBaoViPhamText, ""];
     } else {
-      newRow = [maDe, tenKyThi, usernameGV, lopChoPhep, thoiGian, trangThai, cheDoXemText, cheDoXemDiemText, duLieuDeStr];
+      newRow = [maDe, tenKyThi, usernameGV, lopChoPhep, thoiGian, trangThai, cheDoXemText, cheDoXemDiemText, ""];
     }
     try {
       sheetDeThi.appendRow(newRow);
+      const newRowNum = sheetDeThi.getLastRow();
+      writeFullExamJson(sheetDeThi, newRowNum, cols.jsonCol + 1, duLieuDeStr);
     } catch (appErr) {
       return createJsonResponse({
         success: false,
@@ -2432,7 +2482,7 @@ function handleGetTeacherExams(payload) {
     if (isAllGV || isSameTeacherAccount(row[2], usernameGV)) {
       const cheDoXemText = String(row[cols.reviewCol] || "").trim();
       const cheDoXemDiemText = String(row[cols.scoreCol] || "").trim();
-      const jsonRaw = row[cols.jsonCol];
+      const jsonRaw = readFullExamJson(row, cols.jsonCol);
 
       let duLieuDeParsed = {};
       try {
@@ -2607,7 +2657,7 @@ function handleToggleExamReviewPermission(payload) {
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]).trim() === maDe) {
       const rowNum = i + 1;
-      let jsonRaw = data[i][cols.jsonCol];
+      let jsonRaw = readFullExamJson(data[i], cols.jsonCol);
       let duLieuDeObj = {};
       try {
         duLieuDeObj = typeof jsonRaw === "string" ? JSON.parse(jsonRaw) : (jsonRaw || {});
@@ -2628,7 +2678,7 @@ function handleToggleExamReviewPermission(payload) {
       }
 
       sheetDeThi.getRange(rowNum, cols.reviewCol + 1).setValue(cheDoXemText);
-      sheetDeThi.getRange(rowNum, cols.jsonCol + 1).setValue(JSON.stringify(duLieuDeObj));
+      writeFullExamJson(sheetDeThi, rowNum, cols.jsonCol + 1, JSON.stringify(duLieuDeObj));
 
       return createJsonResponse({
         success: true,
@@ -3401,7 +3451,7 @@ function handleGetStudentExams(payload) {
       if (isAllowed) {
         const cheDoXemText = String(row[cols.reviewCol] || "").trim();
         const cheDoXemDiemText = String(row[cols.scoreCol] || "").trim();
-        const jsonRaw = row[cols.jsonCol];
+        const jsonRaw = readFullExamJson(row, cols.jsonCol);
 
         let duLieuDeParsed = {};
         try {
