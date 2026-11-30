@@ -3365,6 +3365,65 @@ async function handleAttachEssayImage(file, idx) {
   }
 }
 
+/**
+ * Đính kèm hình ảnh nhỏ vào phương án trắc nghiệm A, B, C, D
+ */
+async function handleAttachMcOptionImage(fileOrBlob, qIdx, optKey) {
+  if (!fileOrBlob) return;
+  const q = parsedQuestions ? parsedQuestions[qIdx] : null;
+  if (!q || !q.luaChon) return;
+  const opt = q.luaChon.find(o => String(o.key).toUpperCase() === String(optKey).toUpperCase());
+  if (!opt) return;
+
+  try {
+    showToast("Đang xử lý ảnh...", "Đang nén và chèn ảnh vào phương án " + optKey + " (Câu " + (qIdx + 1) + ")...", "info", 1500);
+    const dataUrl = await compressImageToDataUrl(fileOrBlob, 360, 240, 0.78);
+    opt.hinhAnh = dataUrl;
+    renderQuestionsPreview(parsedQuestions);
+    showToast("Đã chèn ảnh phương án " + optKey + "! 🖼️", "Đã lưu ảnh nhỏ cho phương án " + optKey + " của Câu " + (qIdx + 1) + ".", "success", 2500);
+  } catch (err) {
+    console.error("Lỗi khi đính kèm ảnh cho phương án:", err);
+    showToast("Lỗi xử lý ảnh", "Không thể xử lý hình ảnh này: " + (err.message || err), "error", 3500);
+  }
+}
+
+/**
+ * Dán ảnh từ bộ nhớ tạm Clipboard vào phương án trắc nghiệm A, B, C, D
+ */
+async function pasteImageForMcOption(qIdx, optKey) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        for (const type of item.types) {
+          if (type.startsWith("image/")) {
+            const blob = await item.getType(type);
+            await handleAttachMcOptionImage(blob, qIdx, optKey);
+            return;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("navigator.clipboard.read error for option:", err);
+  }
+
+  // Fallback: Tự động focus vào ô nội dung của phương án này và nhắc Thầy bấm Ctrl+V
+  const optEl = document.querySelector(`.q-opt-text[data-qidx="${qIdx}"][data-optkey="${optKey}"]`);
+  if (optEl) {
+    optEl.focus();
+    showToast(
+      "Dán ảnh bằng Ctrl + V", 
+      "Đã sẵn sàng nhận ảnh cho phương án " + optKey + "! Thầy hãy nhấn tổ hợp phím Ctrl + V để dán ngay ảnh đã chụp vào.", 
+      "info", 
+      4000
+    );
+  } else {
+    const fileInp = document.querySelector(`.opt-img-file-input[data-qidx="${qIdx}"][data-optkey="${optKey}"]`);
+    if (fileInp) fileInp.click();
+  }
+}
+
 function addNewEssayQuestion(promptText = "", points = 1, answerText = "") {
   const newId = parsedEssayQuestions.length + 1;
   parsedEssayQuestions.push({
