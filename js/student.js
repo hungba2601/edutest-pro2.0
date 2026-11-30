@@ -52,6 +52,26 @@ function renderEssayContentWithImage(noiDung, hinhAnh, viTriHinhAnh = "auto", qI
     // 1. Thẻ [HÌNH_ẢNH] / [ANH] / [HINH_ANH] / {{HINH_ANH}}
     const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i;
     if (tagRegex.test(cleanText)) {
+      if (viTriHinhAnh === "bottom") {
+        const textWithoutTag = cleanText.replace(tagRegex, "").trim();
+        return `
+          <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(textWithoutTag)}</div>
+          ${imageCardHtml}
+        `;
+      }
+      if (viTriHinhAnh === "after_first_line") {
+        const textWithoutTag = cleanText.replace(tagRegex, "").trim();
+        const lines = textWithoutTag.split("\n").filter(l => l.trim().length > 0);
+        if (lines.length >= 2) {
+          const firstLine = lines[0];
+          const restLines = lines.slice(1).join("\n");
+          return `
+            <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(firstLine)}</div>
+            ${imageCardHtml}
+            <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeFn(restLines)}</div>
+          `;
+        }
+      }
       const parts = cleanText.split(tagRegex);
       const beforeText = (parts[0] || "").trim();
       const afterText = (parts.slice(1).join("\n") || "").trim();

@@ -2848,11 +2848,12 @@ function renderEssayQuestionsEditor() {
             <div style="display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 6px;">
               <span style="font-size: 0.72rem; color: #475569; font-weight: 600;">Vị trí ảnh:</span>
               <select class="essay-image-pos-select-editor" data-index="${idx}" style="font-size: 0.72rem; font-weight: 700; border: none; background: transparent; color: #0f172a; outline: none; cursor: pointer;">
-                <option value="after_first_line" ${eq.viTriHinhAnh !== 'bottom' ? 'selected' : ''}>Sau câu mở đầu (Khuyên dùng)</option>
+                <option value="after_first_line" ${(eq.viTriHinhAnh === 'after_first_line' || (!eq.viTriHinhAnh && !(eq.noiDung && /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]/i.test(eq.noiDung)))) ? 'selected' : ''}>Sau câu mở đầu (Khuyên dùng)</option>
                 <option value="bottom" ${eq.viTriHinhAnh === 'bottom' ? 'selected' : ''}>Ở cuối đề bài</option>
+                <option value="custom_cursor" ${(eq.viTriHinhAnh === 'custom_cursor' || (eq.noiDung && /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]/i.test(eq.noiDung))) ? 'selected' : ''}>📍 Vị trí bất kỳ theo con trỏ (thẻ [HÌNH_ẢNH])</option>
               </select>
             </div>
-            <button type="button" class="btn-insert-image-placeholder-editor" data-index="${idx}" style="background: #faf5ff; border: 1px solid #d8b4fe; color: #7e22ce; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; cursor: pointer;" title="Chèn thẻ [HÌNH_ẢNH] vào vị trí mong muốn">📍 Chèn thẻ [HÌNH_ẢNH]</button>
+            <button type="button" class="btn-insert-image-placeholder-editor" data-index="${idx}" style="background: #faf5ff; border: 1px solid #d8b4fe; color: #7e22ce; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; cursor: pointer;" title="Đặt con trỏ vào ô đề bài rồi bấm nút này để chèn ảnh đúng vị trí đó">📍 Chèn thẻ [HÌNH_ẢNH]</button>
           </div>
           <div style="display: flex; gap: 5px; align-items: center;">
             <button type="button" class="btn-paste-clipboard-img-editor" data-index="${idx}" style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; cursor: pointer;" title="Dán ảnh mới từ bộ nhớ tạm Clipboard">📋 Dán đè (Ctrl+V)</button>
@@ -2932,7 +2933,18 @@ function renderEssayQuestionsEditor() {
   });
 
   container.querySelectorAll(".essay-content-input").forEach(tx => {
+    const saveCursor = () => {
+      const idx = parseInt(tx.dataset.index);
+      if (!isNaN(idx)) saveEssayTextareaCursor(idx, tx);
+    };
+    tx.addEventListener("click", saveCursor);
+    tx.addEventListener("keyup", saveCursor);
+    tx.addEventListener("select", saveCursor);
+    tx.addEventListener("mouseup", saveCursor);
+    tx.addEventListener("focus", saveCursor);
+
     tx.addEventListener("input", (e) => {
+      saveCursor();
       const idx = parseInt(e.target.dataset.index);
       if (parsedEssayQuestions[idx]) {
         parsedEssayQuestions[idx].noiDung = e.target.value;
@@ -3004,23 +3016,12 @@ function renderEssayQuestionsEditor() {
 
   // Bắt sự kiện nút Chèn thẻ vị trí [HÌNH_ẢNH] trong Editor
   container.querySelectorAll(".btn-insert-image-placeholder-editor").forEach(btn => {
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
     btn.addEventListener("click", () => {
       const idx = parseInt(btn.dataset.index);
-      if (parsedEssayQuestions && parsedEssayQuestions[idx]) {
-        let cur = parsedEssayQuestions[idx].noiDung || "";
-        if (!cur.includes("[HÌNH_ẢNH]")) {
-          const lines = cur.split("\n");
-          if (lines.length >= 2) {
-            lines.splice(1, 0, "[HÌNH_ẢNH]");
-            parsedEssayQuestions[idx].noiDung = lines.join("\n");
-          } else {
-            parsedEssayQuestions[idx].noiDung = cur + "\n[HÌNH_ẢNH]";
-          }
-        }
-        renderEssayQuestionsEditor();
-        renderQuestionsPreview(parsedQuestions);
-        showToast("Đã chèn thẻ [HÌNH_ẢNH]", "Đã đặt vị trí ảnh minh họa vào câu " + (idx + 1) + ". Ảnh sẽ hiển thị đúng tại dòng này!", "success", 3000);
-      }
+      insertEssayImagePlaceholderAtCursor(idx);
     });
   });
 
@@ -3028,11 +3029,7 @@ function renderEssayQuestionsEditor() {
   container.querySelectorAll(".essay-image-pos-select-editor").forEach(sel => {
     sel.addEventListener("change", (e) => {
       const idx = parseInt(e.target.dataset.index);
-      if (parsedEssayQuestions && parsedEssayQuestions[idx]) {
-        parsedEssayQuestions[idx].viTriHinhAnh = e.target.value;
-        renderQuestionsPreview(parsedQuestions);
-        showToast("Đã đổi vị trí ảnh", "Ảnh Câu " + (idx + 1) + " sẽ hiển thị " + (e.target.value === 'bottom' ? 'ở cuối đề bài' : 'ngay sau câu mở đầu') + ".", "info", 2000);
-      }
+      handleEssayImagePosChange(idx, e.target.value, sel);
     });
   });
 
@@ -3248,6 +3245,193 @@ function compressImageToDataUrl(fileOrBlobOrUrl, maxW = 750, maxH = 550, quality
 }
 
 let lastActiveEssayIdx = 0;
+let lastEssayCursorMap = {};
+
+/**
+ * Lấy chỉ số ký tự con trỏ chuột trong phần tử contenteditable
+ */
+function getCaretCharacterOffsetWithin(element) {
+  let caretOffset = 0;
+  try {
+    const doc = element.ownerDocument || element.document;
+    const win = doc.defaultView || window;
+    const sel = win.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (element.contains(range.commonAncestorContainer) || element === range.commonAncestorContainer) {
+        const preCaretRange = range.cloneRange();
+        preCaretRange.selectNodeContents(element);
+        preCaretRange.setEnd(range.endContainer, range.endOffset);
+        caretOffset = preCaretRange.toString().length;
+      }
+    }
+  } catch (e) {
+    console.warn("getCaretCharacterOffsetWithin error:", e);
+  }
+  return caretOffset;
+}
+
+function saveEssayPromptCursor(eqIdx, el) {
+  if (!el || isNaN(eqIdx)) return;
+  lastActiveEssayIdx = eqIdx;
+  const offset = getCaretCharacterOffsetWithin(el);
+  const sel = window.getSelection();
+  let range = null;
+  if (sel && sel.rangeCount > 0) {
+    const r = sel.getRangeAt(0);
+    if (el.contains(r.commonAncestorContainer) || el === r.commonAncestorContainer) {
+      range = r.cloneRange();
+    }
+  }
+  lastEssayCursorMap[eqIdx] = {
+    type: 'contenteditable',
+    el: el,
+    offset: offset,
+    range: range,
+    timestamp: Date.now()
+  };
+}
+
+function saveEssayTextareaCursor(idx, el) {
+  if (!el || isNaN(idx)) return;
+  lastActiveEssayIdx = idx;
+  lastEssayCursorMap[idx] = {
+    type: 'textarea',
+    el: el,
+    offset: typeof el.selectionStart === "number" ? el.selectionStart : 0,
+    start: el.selectionStart,
+    end: el.selectionEnd,
+    timestamp: Date.now()
+  };
+}
+
+/**
+ * Chèn thẻ [HÌNH_ẢNH] vào đúng vị trí con trỏ chuột của câu tự luận
+ */
+function insertEssayImagePlaceholderAtCursor(idx) {
+  if (idx === undefined || isNaN(idx)) idx = lastActiveEssayIdx;
+  if (!parsedEssayQuestions || !parsedEssayQuestions[idx]) return;
+
+  const eq = parsedEssayQuestions[idx];
+  let curText = eq.noiDung || "";
+
+  const cursorInfo = lastEssayCursorMap[idx];
+  const promptEl = document.querySelector(`.q-essay-prompt[data-index="${idx}"]`);
+  const textareaEl = document.querySelector(`.essay-content-input[data-index="${idx}"]`);
+
+  let targetOffset = -1;
+  if (cursorInfo) {
+    if (cursorInfo.type === 'contenteditable' && promptEl) {
+      curText = extractCleanMultilineText(promptEl);
+      targetOffset = cursorInfo.offset;
+    } else if (cursorInfo.type === 'textarea' && textareaEl) {
+      curText = textareaEl.value;
+      targetOffset = cursorInfo.offset;
+    }
+  } else if (promptEl) {
+    const liveOffset = getCaretCharacterOffsetWithin(promptEl);
+    if (liveOffset > 0) {
+      curText = extractCleanMultilineText(promptEl);
+      targetOffset = liveOffset;
+    }
+  } else if (textareaEl && typeof textareaEl.selectionStart === "number") {
+    curText = textareaEl.value;
+    targetOffset = textareaEl.selectionStart;
+  }
+
+  // 1. Loại bỏ các thẻ [HÌNH_ẢNH] cũ (nếu có) để tránh nhân bản thẻ
+  const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/gi;
+  let tagLengthRemovedBeforeOffset = 0;
+  let match;
+  while ((match = tagRegex.exec(curText)) !== null) {
+    if (targetOffset >= 0 && match.index < targetOffset) {
+      tagLengthRemovedBeforeOffset += match[0].length;
+    }
+  }
+  const cleanTextWithoutTag = curText.replace(tagRegex, "");
+
+  if (targetOffset >= 0) {
+    targetOffset = Math.max(0, targetOffset - tagLengthRemovedBeforeOffset);
+    if (targetOffset > cleanTextWithoutTag.length) targetOffset = cleanTextWithoutTag.length;
+  }
+
+  // 2. Chèn thẻ [HÌNH_ẢNH] tại con trỏ (hoặc fallback nếu chưa click con trỏ)
+  let newContent = "";
+  if (targetOffset >= 0 && targetOffset <= cleanTextWithoutTag.length) {
+    const before = cleanTextWithoutTag.substring(0, targetOffset);
+    const after = cleanTextWithoutTag.substring(targetOffset);
+
+    let prefix = "";
+    if (before.length > 0 && !before.endsWith("\n")) prefix = "\n";
+    let suffix = "";
+    if (after.length > 0 && !after.startsWith("\n")) suffix = "\n";
+
+    newContent = before + prefix + "[HÌNH_ẢNH]" + suffix + after;
+  } else {
+    // Fallback: nếu chưa từng đặt con trỏ, chèn sau dòng mở đầu
+    const lines = cleanTextWithoutTag.split("\n");
+    if (lines.length >= 2) {
+      lines.splice(1, 0, "[HÌNH_ẢNH]");
+      newContent = lines.join("\n");
+    } else if (cleanTextWithoutTag.trim().length > 0) {
+      newContent = cleanTextWithoutTag.trim() + "\n[HÌNH_ẢNH]";
+    } else {
+      newContent = "[HÌNH_ẢNH]";
+    }
+  }
+
+  // 3. Cập nhật state
+  eq.noiDung = newContent;
+  eq.viTriHinhAnh = "custom_cursor";
+
+  // 4. Đồng bộ DOM lên cả Bản Xem Trước và Editor
+  if (promptEl) {
+    promptEl.innerText = newContent;
+  }
+  if (textareaEl) {
+    textareaEl.value = newContent;
+  }
+
+  // 5. Cập nhật các select vị trí ảnh sang "custom_cursor"
+  document.querySelectorAll(`.essay-image-pos-select[data-index="${idx}"], .essay-image-pos-select-editor[data-index="${idx}"]`).forEach(sel => {
+    sel.value = "custom_cursor";
+  });
+
+  // 6. Hiển thị thông báo
+  showToast(
+    "Đã chèn tại con trỏ 📍",
+    `Đã chèn thẻ [HÌNH_ẢNH] vào đúng vị trí con trỏ của Câu ${idx + 1}. Hình ảnh sẽ hiển thị ngay tại dòng này!`,
+    "success",
+    3500
+  );
+}
+
+/**
+ * Xử lý khi thay đổi dropdown chọn vị trí ảnh tự luận
+ */
+function handleEssayImagePosChange(idx, val, triggerSel) {
+  if (idx === undefined || isNaN(idx) || !parsedEssayQuestions || !parsedEssayQuestions[idx]) return;
+  const eq = parsedEssayQuestions[idx];
+  eq.viTriHinhAnh = val;
+
+  // Đồng bộ giá trị giữa editor bên trái và preview bên phải
+  document.querySelectorAll(`.essay-image-pos-select[data-index="${idx}"], .essay-image-pos-select-editor[data-index="${idx}"]`).forEach(s => {
+    if (s !== triggerSel) s.value = val;
+  });
+
+  if (val === "custom_cursor") {
+    const cur = eq.noiDung || "";
+    if (!/\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]/i.test(cur)) {
+      insertEssayImagePlaceholderAtCursor(idx);
+    } else {
+      showToast("Vị trí theo con trỏ", `Ảnh Câu ${idx + 1} sẽ hiển thị tại vị trí có thẻ [HÌNH_ẢNH] trong đề bài.`, "info", 2500);
+    }
+  } else if (val === "bottom") {
+    showToast("Đã đổi vị trí ảnh", `Ảnh Câu ${idx + 1} sẽ hiển thị ở cuối đề bài.`, "info", 2000);
+  } else {
+    showToast("Đã đổi vị trí ảnh", `Ảnh Câu ${idx + 1} sẽ hiển thị sau câu mở đầu.`, "info", 2000);
+  }
+}
 
 /**
  * Hàm hỗ trợ đọc và dán ảnh trực tiếp từ bộ nhớ tạm Clipboard (Hỗ trợ Snipping Tool, Zalo, Excel screenshot...)
@@ -3314,6 +3498,26 @@ function renderEssayContentWithImage(noiDung, hinhAnh, viTriHinhAnh = "auto", qI
     // 1. Tag [HÌNH_ẢNH] / [ANH] / [HINH_ANH] / {{HINH_ANH}}
     const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i;
     if (tagRegex.test(cleanText)) {
+      if (viTriHinhAnh === "bottom") {
+        const textWithoutTag = cleanText.replace(tagRegex, "").trim();
+        return `
+          <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(textWithoutTag)}</div>
+          ${imageCardHtml}
+        `;
+      }
+      if (viTriHinhAnh === "after_first_line") {
+        const textWithoutTag = cleanText.replace(tagRegex, "").trim();
+        const lines = textWithoutTag.split("\n").filter(l => l.trim().length > 0);
+        if (lines.length >= 2) {
+          const firstLine = lines[0];
+          const restLines = lines.slice(1).join("\n");
+          return `
+            <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(firstLine)}</div>
+            ${imageCardHtml}
+            <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeFn(restLines)}</div>
+          `;
+        }
+      }
       const parts = cleanText.split(tagRegex);
       const beforeText = (parts[0] || "").trim();
       const afterText = (parts.slice(1).join("\n") || "").trim();
@@ -3650,11 +3854,12 @@ ${eq.hinhAnh ? `
                   <div style="display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 6px;">
                     <span style="font-size: 0.72rem; color: #475569; font-weight: 600;">Vị trí ảnh:</span>
                     <select class="essay-image-pos-select" data-index="${eqIdx}" style="font-size: 0.72rem; font-weight: 700; border: none; background: transparent; color: #0f172a; outline: none; cursor: pointer;">
-                      <option value="after_first_line" ${eq.viTriHinhAnh !== 'bottom' ? 'selected' : ''}>Sau câu mở đầu (Khuyên dùng)</option>
+                      <option value="after_first_line" ${(eq.viTriHinhAnh === 'after_first_line' || (!eq.viTriHinhAnh && !(eq.noiDung && /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]/i.test(eq.noiDung)))) ? 'selected' : ''}>Sau câu mở đầu (Khuyên dùng)</option>
                       <option value="bottom" ${eq.viTriHinhAnh === 'bottom' ? 'selected' : ''}>Ở cuối đề bài</option>
+                      <option value="custom_cursor" ${(eq.viTriHinhAnh === 'custom_cursor' || (eq.noiDung && /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]/i.test(eq.noiDung))) ? 'selected' : ''}>📍 Vị trí bất kỳ theo con trỏ (thẻ [HÌNH_ẢNH])</option>
                     </select>
                   </div>
-                  <button type="button" class="btn-insert-image-placeholder" data-index="${eqIdx}" style="background: #faf5ff; border: 1px solid #d8b4fe; color: #7e22ce; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; cursor: pointer;" title="Chèn thẻ [HÌNH_ẢNH] vào vị trí con trỏ để đặt ảnh vào đúng dòng mong muốn">📍 Chèn thẻ [HÌNH_ẢNH]</button>
+                  <button type="button" class="btn-insert-image-placeholder" data-index="${eqIdx}" style="background: #faf5ff; border: 1px solid #d8b4fe; color: #7e22ce; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; cursor: pointer;" title="Đặt con trỏ vào ô đề bài rồi bấm nút này để chèn ảnh đúng vị trí đó">📍 Chèn thẻ [HÌNH_ẢNH]</button>
                 </div>
                 <div style="display: flex; gap: 5px; align-items: center;">
                   <button type="button" class="btn-preview-paste-clipboard-img" data-index="${eqIdx}" style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; cursor: pointer;" title="Dán ảnh mới từ bộ nhớ tạm Clipboard">📋 Dán đè (Ctrl+V)</button>
@@ -3901,7 +4106,18 @@ function attachPreviewEvents() {
 
   // 1.1 Sửa nội dung & Dán ảnh (Ctrl+V) trực tiếp vào câu hỏi tự luận trên bản xem trước
   document.querySelectorAll(".q-essay-prompt").forEach(el => {
+    const saveCursor = () => {
+      const eqIdx = parseInt(el.dataset.index);
+      if (!isNaN(eqIdx)) saveEssayPromptCursor(eqIdx, el);
+    };
+    el.addEventListener("click", saveCursor);
+    el.addEventListener("keyup", saveCursor);
+    el.addEventListener("mouseup", saveCursor);
+    el.addEventListener("touchend", saveCursor);
+    el.addEventListener("focus", saveCursor);
+
     el.addEventListener("input", (e) => {
+      saveCursor();
       const eqIdx = parseInt(e.target.dataset.index);
       if (parsedEssayQuestions && parsedEssayQuestions[eqIdx]) {
         const cleanVal = extractCleanMultilineText(e.target);
@@ -3973,24 +4189,12 @@ function attachPreviewEvents() {
 
   // Lắng nghe nút Chèn thẻ vị trí [HÌNH_ẢNH]
   document.querySelectorAll(".btn-insert-image-placeholder").forEach(btn => {
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
     btn.addEventListener("click", () => {
       const idx = parseInt(btn.dataset.index);
-      if (parsedEssayQuestions && parsedEssayQuestions[idx]) {
-        let cur = parsedEssayQuestions[idx].noiDung || "";
-        if (!cur.includes("[HÌNH_ẢNH]")) {
-          // Tự động chèn sau dòng 1 nếu có, hoặc ở cuối
-          const lines = cur.split("\n");
-          if (lines.length >= 2) {
-            lines.splice(1, 0, "[HÌNH_ẢNH]");
-            parsedEssayQuestions[idx].noiDung = lines.join("\n");
-          } else {
-            parsedEssayQuestions[idx].noiDung = cur + "\n[HÌNH_ẢNH]";
-          }
-        }
-        renderEssayQuestionsEditor();
-        renderQuestionsPreview(parsedQuestions);
-        showToast("Đã chèn thẻ [HÌNH_ẢNH]", "Đã đặt vị trí ảnh minh họa vào câu " + (idx + 1) + ". Ảnh sẽ hiển thị đúng tại dòng này!", "success", 3000);
-      }
+      insertEssayImagePlaceholderAtCursor(idx);
     });
   });
 
@@ -3998,11 +4202,7 @@ function attachPreviewEvents() {
   document.querySelectorAll(".essay-image-pos-select").forEach(sel => {
     sel.addEventListener("change", (e) => {
       const idx = parseInt(e.target.dataset.index);
-      if (parsedEssayQuestions && parsedEssayQuestions[idx]) {
-        parsedEssayQuestions[idx].viTriHinhAnh = e.target.value;
-        renderQuestionsPreview(parsedQuestions);
-        showToast("Đã đổi vị trí ảnh", "Ảnh Câu " + (idx + 1) + " sẽ hiển thị " + (e.target.value === 'bottom' ? 'ở cuối đề bài' : 'ngay sau câu mở đầu') + ".", "info", 2000);
-      }
+      handleEssayImagePosChange(idx, e.target.value, sel);
     });
   });
 
@@ -4931,12 +5131,17 @@ function openExamForEditing(maDe) {
   if (essayLinkInput) essayLinkInput.value = tuLuan.linkForm || "";
 
   if (Array.isArray(tuLuan.danhSachCauHoi) && tuLuan.danhSachCauHoi.length > 0) {
-    parsedEssayQuestions = JSON.parse(JSON.stringify(tuLuan.danhSachCauHoi)).map(eq => ({
-      ...eq,
-      noiDung: restoreMultilineFormatting(eq.noiDung || ""),
-      dapAn: restoreMultilineFormatting(eq.dapAn || eq.dapAnDung || ""),
-      hinhAnh: eq.hinhAnh || ""
-    }));
+    parsedEssayQuestions = JSON.parse(JSON.stringify(tuLuan.danhSachCauHoi)).map(eq => {
+      const cleanNd = restoreMultilineFormatting(eq.noiDung || "");
+      const hasTag = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i.test(cleanNd);
+      return {
+        ...eq,
+        noiDung: cleanNd,
+        dapAn: restoreMultilineFormatting(eq.dapAn || eq.dapAnDung || ""),
+        hinhAnh: eq.hinhAnh || "",
+        viTriHinhAnh: eq.viTriHinhAnh || (hasTag ? "custom_cursor" : "after_first_line")
+      };
+    });
   } else if (tuLuan.noiDung && String(tuLuan.noiDung).trim().length > 0) {
     parsedEssayQuestions = [{
       id: 1,
