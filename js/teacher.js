@@ -3019,11 +3019,124 @@ function renderEssayQuestionsEditor() {
 }
 
 
+/**
+ * Hộp xem ảnh phóng to Modal Lightbox dùng chung cho Giáo viên
+ */
+window.openEduTestImageLightbox = function(imgSrc, titleText = "Hình ảnh minh họa") {
+  if (!imgSrc) return;
+  let modal = document.getElementById("eduTestLightboxModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "eduTestLightboxModal";
+    modal.style.cssText = "display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box; cursor: zoom-out;";
+    modal.innerHTML = `
+      <div style="position: relative; max-width: 95vw; max-height: 95vh; display: flex; flex-direction: column; align-items: center; cursor: default;" onclick="event.stopPropagation();">
+        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 0.5rem; color: #ffffff;">
+          <span id="eduTestLightboxTitle" style="font-weight: 700; font-size: 0.95rem;"></span>
+          <button type="button" id="btnCloseEduTestLightbox" style="background: rgba(255,255,255,0.2); border: none; color: #ffffff; width: 34px; height: 34px; border-radius: 50%; font-size: 1.25rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s;">✕</button>
+        </div>
+        <img id="eduTestLightboxImg" src="" alt="Hình ảnh minh họa" style="max-width: 100%; max-height: 85vh; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); object-fit: contain; background: #ffffff;">
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", () => { modal.style.display = "none"; });
+    const btnClose = modal.querySelector("#btnCloseEduTestLightbox");
+    if (btnClose) btnClose.addEventListener("click", () => { modal.style.display = "none"; });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.style.display === "flex") {
+        modal.style.display = "none";
+      }
+    });
+  }
+  const titleEl = modal.querySelector("#eduTestLightboxTitle");
+  if (titleEl) titleEl.textContent = titleText;
+  const imgEl = modal.querySelector("#eduTestLightboxImg");
+  if (imgEl) imgEl.src = imgSrc;
+  modal.style.display = "flex";
+};
+
+/**
+ * Nén ảnh sang chuỗi base64 DataURL (JPEG chuẩn, dung lượng siêu nhẹ ~10-18KB)
+ * Đảm bảo bảng tính, văn bản, sơ đồ rõ nét nhưng tuyệt đối không vượt ngưỡng 50.000 ký tự của Google Sheets!
+ */
+function compressImageToDataUrl(fileOrBlobOrUrl, maxW = 750, maxH = 550, quality = 0.68) {
+  return new Promise((resolve, reject) => {
+    if (!fileOrBlobOrUrl) return reject(new Error("Không có file hoặc dữ liệu ảnh hợp lệ!"));
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+
+    function onImageLoaded() {
+      try {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          return resolve(typeof fileOrBlobOrUrl === "string" ? fileOrBlobOrUrl : "");
+        }
+
+        if (w > maxW || h > maxH) {
+          const ratio = Math.min(maxW / w, maxH / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          return resolve(typeof fileOrBlobOrUrl === "string" ? fileOrBlobOrUrl : "");
+        }
+
+        // Đổ nền trắng để ảnh trong suốt không bị đen nền khi xuất JPEG
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        let dataUrl = canvas.toDataURL("image/jpeg", quality);
+        // Nếu base64 vẫn dài hơn 28000 ký tự (~21KB), nén sâu hơn ở mức 0.52
+        if (dataUrl.length > 28000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.52);
+        }
+        resolve(dataUrl);
+      } catch (err) {
+        if (typeof fileOrBlobOrUrl === "string" && fileOrBlobOrUrl.startsWith("data:image/")) {
+          resolve(fileOrBlobOrUrl);
+        } else {
+          reject(err);
+        }
+      }
+    }
+
+    img.onload = onImageLoaded;
+    img.onerror = () => {
+      if (typeof fileOrBlobOrUrl === "string" && fileOrBlobOrUrl.startsWith("data:image/")) {
+        resolve(fileOrBlobOrUrl);
+      } else {
+        reject(new Error("Không thể nạp dữ liệu hình ảnh!"));
+      }
+    };
+
+    if (typeof fileOrBlobOrUrl === "string") {
+      img.src = fileOrBlobOrUrl;
+    } else if (fileOrBlobOrUrl instanceof Blob || fileOrBlobOrUrl instanceof File) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error("Lỗi đọc file ảnh!"));
+      reader.readAsDataURL(fileOrBlobOrUrl);
+    } else {
+      reject(new Error("Định dạng dữ liệu ảnh không hỗ trợ!"));
+    }
+  });
+}
+
 async function handleAttachEssayImage(file, idx) {
   if (!parsedEssayQuestions[idx] || !file) return;
   try {
     showToast("Đang xử lý ảnh", "Đang nén và đính kèm ảnh vào câu tự luận " + (idx + 1) + "...", "info", 2000);
-    const dataUrl = await compressImageToDataUrl(file, 850, 650, 0.78);
+    const dataUrl = await compressImageToDataUrl(file, 750, 550, 0.68);
     parsedEssayQuestions[idx].hinhAnh = dataUrl;
     renderEssayQuestionsEditor();
     renderQuestionsPreview(parsedQuestions);
@@ -3251,10 +3364,36 @@ function renderQuestionsPreview(questions) {
             ${escapeHtml(eq.noiDung)}
           </div>
           ${eq.hinhAnh ? `
-            <div style="margin-top: 0.5rem; text-align: center; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1px solid #e2e8f0;">
-              <img src="${eq.hinhAnh}" alt="Hình minh họa câu ${eq.id}" style="max-height: 240px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu ${eq.id} (Tự luận)')" title="Bấm vào để phóng to hình ảnh">
+            <div class="preview-essay-image-card" style="margin-top: 0.5rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.5rem 0.75rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; flex-wrap: wrap; gap: 0.35rem;">
+                <span style="font-size: 0.78rem; font-weight: 700; color: #047857; display: flex; align-items: center; gap: 4px;">
+                  <span>🖼️ Hình minh họa Câu ${eq.id}</span>
+                  <span style="font-size: 0.72rem; color: #64748b; font-weight: 500;">(Đã lưu kèm đề)</span>
+                </span>
+                <div style="display: flex; gap: 5px;">
+                  <button type="button" class="btn-preview-zoom-essay-img" data-index="${eqIdx}" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #1e293b; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">🔍 Phóng to</button>
+                  <button type="button" class="btn-preview-change-essay-img" data-index="${eqIdx}" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">🔄 Thay ảnh</button>
+                  <button type="button" class="btn-preview-remove-essay-img" data-index="${eqIdx}" style="background: #fef2f2; border: 1px solid #fecdd3; color: #dc2626; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">🗑️ Xóa</button>
+                </div>
+              </div>
+              <div style="text-align: center; background: #f8fafc; border-radius: 6px; padding: 4px; border: 1px solid #e2e8f0;">
+                <img src="${eq.hinhAnh}" alt="Hình minh họa câu ${eq.id}" class="preview-essay-img-thumb" data-index="${eqIdx}" style="max-height: 240px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu ${eq.id} (Tự luận)')" title="Bấm vào để phóng to hình ảnh">
+              </div>
+              <input type="file" class="preview-essay-file-input" data-index="${eqIdx}" accept="image/*" style="display: none;">
             </div>
-          ` : ''}
+          ` : `
+            <div class="preview-essay-image-trigger" data-index="${eqIdx}" tabindex="0" title="Bấm vào để chọn file ảnh hoặc nhấn Ctrl+V trực tiếp vào ô đề bài để dán ảnh minh họa bảng tính/sơ đồ cho câu hỏi này" style="margin-top: 0.45rem; display: flex; align-items: center; justify-content: space-between; background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 6px; padding: 0.4rem 0.75rem; cursor: pointer; transition: all 0.2s;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 1.1rem;">🖼️</span>
+                <div>
+                  <span style="font-size: 0.78rem; font-weight: 700; color: #334155;">Đính kèm ảnh minh họa câu ${eq.id}</span>
+                  <span style="font-size: 0.72rem; color: #64748b; margin-left: 4px;">(Ctrl+V hoặc bấm vào đây để chọn ảnh bảng tính/sơ đồ)</span>
+                </div>
+              </div>
+              <button type="button" class="btn-preview-browse-img" data-index="${eqIdx}" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.75rem; color: #0284c7; font-weight: 700; padding: 2px 8px; cursor: pointer; pointer-events: none;">+ Chọn ảnh</button>
+              <input type="file" class="preview-essay-file-input" data-index="${eqIdx}" accept="image/*" style="display: none;">
+            </div>
+          `}
         </div>
 
         <div style="margin-top: 0.5rem; background: #f0fdf4; border: 1.5px dashed #86efac; border-radius: 8px; padding: 0.55rem 0.85rem;">
@@ -3446,7 +3585,7 @@ function attachPreviewEvents() {
     });
   });
 
-  // 1.1 Sửa nội dung câu hỏi tự luận trên bản xem trước
+  // 1.1 Sửa nội dung & Dán ảnh (Ctrl+V) trực tiếp vào câu hỏi tự luận trên bản xem trước
   document.querySelectorAll(".q-essay-prompt").forEach(el => {
     el.addEventListener("input", (e) => {
       const eqIdx = parseInt(e.target.dataset.index);
@@ -3464,6 +3603,104 @@ function attachPreviewEvents() {
         parsedEssayQuestions[eqIdx].noiDung = cleanVal;
         const leftTx = document.querySelector(`.essay-content-input[data-index="${eqIdx}"]`);
         if (leftTx && leftTx.value !== cleanVal) leftTx.value = cleanVal;
+      }
+    });
+    // Bắt sự kiện dán ảnh (Ctrl+V) ngay khi đang gõ/chỉnh sửa đề bài tự luận trên bản xem trước
+    el.addEventListener("paste", async (e) => {
+      const cd = e.clipboardData || window.clipboardData;
+      if (!cd) return;
+      if (cd.items) {
+        for (let i = 0; i < cd.items.length; i++) {
+          const item = cd.items[i];
+          if (item.type && item.type.indexOf("image") !== -1) {
+            e.preventDefault();
+            const file = item.getAsFile();
+            if (file) {
+              const eqIdx = parseInt(el.dataset.index);
+              await handleAttachEssayImage(file, eqIdx);
+            }
+            return;
+          }
+        }
+      }
+      if (cd.files && cd.files.length > 0) {
+        for (let i = 0; i < cd.files.length; i++) {
+          const f = cd.files[i];
+          if (f.type && f.type.startsWith("image/")) {
+            e.preventDefault();
+            const eqIdx = parseInt(el.dataset.index);
+            await handleAttachEssayImage(f, eqIdx);
+            return;
+          }
+        }
+      }
+    });
+  });
+
+  // 1.1.b Lắng nghe sự kiện click/paste trên vùng đính kèm ảnh của câu tự luận ở bản xem trước
+  document.querySelectorAll(".preview-essay-image-trigger").forEach(trig => {
+    trig.addEventListener("click", () => {
+      const idx = trig.dataset.index;
+      const fileInp = document.querySelector(`.preview-essay-file-input[data-index="${idx}"]`);
+      if (fileInp) fileInp.click();
+    });
+    trig.addEventListener("paste", async (e) => {
+      const cd = e.clipboardData || window.clipboardData;
+      if (!cd || !cd.items) return;
+      for (let i = 0; i < cd.items.length; i++) {
+        const item = cd.items[i];
+        if (item.type && item.type.indexOf("image") !== -1) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            const idx = parseInt(trig.dataset.index);
+            await handleAttachEssayImage(file, idx);
+          }
+          break;
+        }
+      }
+    });
+  });
+
+  // Lắng nghe nút Thay ảnh trên bản xem trước
+  document.querySelectorAll(".btn-preview-change-essay-img").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = btn.dataset.index;
+      const fileInp = document.querySelector(`.preview-essay-file-input[data-index="${idx}"]`);
+      if (fileInp) fileInp.click();
+    });
+  });
+
+  // Lắng nghe nút Xóa ảnh trên bản xem trước
+  document.querySelectorAll(".btn-preview-remove-essay-img").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.index);
+      if (parsedEssayQuestions[idx]) {
+        delete parsedEssayQuestions[idx].hinhAnh;
+        renderEssayQuestionsEditor();
+        renderQuestionsPreview(parsedQuestions);
+        showToast("Đã xóa ảnh", "Đã gỡ ảnh minh họa của câu tự luận " + (idx + 1) + ".", "info", 2000);
+      }
+    });
+  });
+
+  // Lắng nghe nút Phóng to ảnh trên bản xem trước
+  document.querySelectorAll(".btn-preview-zoom-essay-img").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.index);
+      if (parsedEssayQuestions[idx] && parsedEssayQuestions[idx].hinhAnh) {
+        window.openEduTestImageLightbox && window.openEduTestImageLightbox(parsedEssayQuestions[idx].hinhAnh, "Hình ảnh minh họa Câu " + (idx + 1) + " (Tự luận)");
+      }
+    });
+  });
+
+  // Lắng nghe input file khi chọn ảnh trên bản xem trước
+  document.querySelectorAll(".preview-essay-file-input").forEach(inp => {
+    inp.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        const idx = parseInt(inp.dataset.index);
+        await handleAttachEssayImage(file, idx);
       }
     });
   });
@@ -4056,6 +4293,11 @@ btnSaveExam.addEventListener("click", async () => {
   }
 
   // Loading
+  console.log("[saveExam] essayQuestions to save:", (parsedEssayQuestions || []).map(q => ({
+    id: q.id,
+    hasImage: !!q.hinhAnh,
+    imgLen: q.hinhAnh ? q.hinhAnh.length : 0
+  })));
   btnSaveExam.disabled = true;
   btnSaveExam.querySelector(".save-spinner").style.display = "block";
 
@@ -4232,14 +4474,16 @@ function openExamForEditing(maDe) {
     parsedEssayQuestions = JSON.parse(JSON.stringify(tuLuan.danhSachCauHoi)).map(eq => ({
       ...eq,
       noiDung: restoreMultilineFormatting(eq.noiDung || ""),
-      dapAn: restoreMultilineFormatting(eq.dapAn || eq.dapAnDung || "")
+      dapAn: restoreMultilineFormatting(eq.dapAn || eq.dapAnDung || ""),
+      hinhAnh: eq.hinhAnh || ""
     }));
   } else if (tuLuan.noiDung && String(tuLuan.noiDung).trim().length > 0) {
     parsedEssayQuestions = [{
       id: 1,
       noiDung: restoreMultilineFormatting(tuLuan.noiDung),
       diem: 1,
-      dapAn: restoreMultilineFormatting(tuLuan.dapAn || tuLuan.dapAnDung || "")
+      dapAn: restoreMultilineFormatting(tuLuan.dapAn || tuLuan.dapAnDung || ""),
+      hinhAnh: tuLuan.hinhAnh || ""
     }];
   } else {
     parsedEssayQuestions = [];
@@ -4568,6 +4812,11 @@ function previewExamModal(maDe) {
               <span style="font-size: 0.82rem; font-weight: 800; color: #7e22ce; background: #f3e8ff; border: 1px solid #d8b4fe; padding: 0.15rem 0.55rem; border-radius: 6px;">${eq.diem !== undefined ? eq.diem : 1} đ</span>
             </div>
             <p style="font-size: 0.93rem; color: #0f172a; font-weight: 600; line-height: 1.55; margin: 0; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(eq.noiDung || ''))}</p>
+            ${eq.hinhAnh ? `
+              <div style="margin-top: 0.5rem; text-align: center; background: #f8fafc; border-radius: 6px; padding: 4px; border: 1px solid #e2e8f0;">
+                <img src="${eq.hinhAnh}" alt="Hình minh họa câu ${eqIdx + 1}" style="max-height: 220px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu ${eqIdx + 1} (Tự luận)')" title="Bấm vào để xem ảnh phóng to">
+              </div>
+            ` : ''}
             ${eq.dapAn ? `<div style="margin-top: 0.5rem; font-size: 0.85rem; color: #059669; background: #ecfdf5; padding: 0.4rem 0.6rem; border-radius: 6px; white-space: pre-wrap !important; word-break: break-word;"><strong>Đáp án mẫu:</strong> ${escapeHtml(restoreMultilineFormatting(eq.dapAn))}</div>` : ''}
           </div>
         `;

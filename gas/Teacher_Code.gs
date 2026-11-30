@@ -1079,7 +1079,14 @@ function handleSaveExam(payload) {
         if (cols.violationCol !== -1) {
           sheetDeThi.getRange(rowNum, cols.violationCol + 1).setValue(canhBaoViPhamText);
         }
-        sheetDeThi.getRange(rowNum, cols.jsonCol + 1).setValue(duLieuDeStr);
+        try {
+          sheetDeThi.getRange(rowNum, cols.jsonCol + 1).setValue(duLieuDeStr);
+        } catch (setErr) {
+          return createJsonResponse({
+            success: false,
+            message: "Lỗi ghi dữ liệu đề thi vào Google Sheets: " + setErr.message
+          });
+        }
         updated = true;
         break;
       }
@@ -1102,7 +1109,14 @@ function handleSaveExam(payload) {
         if (cols.violationCol !== -1) {
           sheetDeThi.getRange(rowNum, cols.violationCol + 1).setValue(canhBaoViPhamText);
         }
-        sheetDeThi.getRange(rowNum, cols.jsonCol + 1).setValue(duLieuDeStr);
+        try {
+          sheetDeThi.getRange(rowNum, cols.jsonCol + 1).setValue(duLieuDeStr);
+        } catch (setErr) {
+          return createJsonResponse({
+            success: false,
+            message: "Lỗi ghi dữ liệu đề thi vào Google Sheets: " + setErr.message
+          });
+        }
         updated = true;
         break;
       }
@@ -1118,7 +1132,14 @@ function handleSaveExam(payload) {
     } else {
       newRow = [maDe, tenKyThi, usernameGV, lopChoPhep, thoiGian, trangThai, cheDoXemText, cheDoXemDiemText, duLieuDeStr];
     }
-    sheetDeThi.appendRow(newRow);
+    try {
+      sheetDeThi.appendRow(newRow);
+    } catch (appErr) {
+      return createJsonResponse({
+        success: false,
+        message: "Lỗi thêm đề mới vào Google Sheets: " + appErr.message
+      });
+    }
   }
 
   return createJsonResponse({
