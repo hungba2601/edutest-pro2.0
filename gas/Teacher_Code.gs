@@ -2202,7 +2202,8 @@ function handleGetStudentExams(payload) {
             id: q.id || (idx + 1),
             noiDung: q.noiDung,
             loaiCauHoi: q.loaiCauHoi || "multiple_choice",
-            diem: q.diem || 1
+            diem: q.diem || 1,
+            hinhAnh: q.hinhAnh || ""
           };
 
           if (daLam && choXemLaiBai) {
@@ -2214,7 +2215,8 @@ function handleGetStudentExams(payload) {
             safeQ.y = (q.y || []).map(item => {
               const yItem = {
                 key: item.key,
-                noiDung: item.noiDung
+                noiDung: item.noiDung,
+                hinhAnh: item.hinhAnh || ""
               };
               if (daLam && choXemLaiBai) {
                 yItem.dung = item.dung;
@@ -2225,7 +2227,8 @@ function handleGetStudentExams(payload) {
           } else {
             safeQ.luaChon = (q.luaChon || []).map(opt => ({
               key: opt.key,
-              noiDung: opt.noiDung
+              noiDung: opt.noiDung,
+              hinhAnh: opt.hinhAnh || ""
             }));
           }
           return safeQ;

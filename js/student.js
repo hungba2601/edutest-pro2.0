@@ -633,6 +633,111 @@ function isReviewAllowedCheck(exam) {
 // ============================================================================
 // 2. TẢI DANH SÁCH BÀI KIỂM TRA ĐANG MỞ
 // ============================================================================
+
+/**
+ * Tự động bù đắp hình ảnh cho các phương án trắc nghiệm nếu Web App GAS chưa kịp cập nhật phiên bản mới
+ */
+async function autoPatchMissingExamImages(examList) {
+  if (!Array.isArray(examList) || examList.length === 0) return;
+
+  // Kiểm tra xem có đề nào cần bù đắp ảnh phương án hoặc ảnh câu hỏi không
+  const needPatch = examList.some(exam => {
+    return (exam.cauHoi || []).some(q => {
+      return (q.luaChon || []).some(opt => !opt.hinhAnh && (!opt.noiDung || opt.noiDung.trim().length === 0));
+    });
+  });
+
+  if (!needPatch) return;
+
+  try {
+    const fetchUrl = `${API_URL}?action=getTeacherExams&_t=${Date.now()}`;
+    let resp = await fetch(fetchUrl);
+    let data = null;
+    if (resp.ok) {
+      data = await resp.json();
+    }
+    if (!data || !data.success || !Array.isArray(data.exams)) {
+      const postResp = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "getTeacherExams" })
+      });
+      if (postResp.ok) data = await postResp.json();
+    }
+
+    if (data && data.success && Array.isArray(data.exams)) {
+      let hasPatched = false;
+      examList.forEach(stExam => {
+        const rawExam = data.exams.find(e => e.maDe === stExam.maDe);
+        if (rawExam && rawExam.duLieuDe && Array.isArray(rawExam.duLieuDe.cauHoi)) {
+          const rawQMap = {};
+          rawExam.duLieuDe.cauHoi.forEach(rq => {
+            if (rq.id) rawQMap[rq.id] = rq;
+          });
+
+          (stExam.cauHoi || []).forEach(stQ => {
+            const rq = rawQMap[stQ.id];
+            if (rq) {
+              if (rq.hinhAnh && !stQ.hinhAnh) {
+                stQ.hinhAnh = rq.hinhAnh;
+                hasPatched = true;
+              }
+              if (Array.isArray(rq.luaChon) && Array.isArray(stQ.luaChon)) {
+                stQ.luaChon.forEach(stOpt => {
+                  const rOpt = rq.luaChon.find(o => String(o.key).toUpperCase() === String(stOpt.key).toUpperCase());
+                  if (rOpt && rOpt.hinhAnh && !stOpt.hinhAnh) {
+                    stOpt.hinhAnh = rOpt.hinhAnh;
+                    hasPatched = true;
+                  }
+                });
+              }
+              if (Array.isArray(rq.y) && Array.isArray(stQ.y)) {
+                stQ.y.forEach(stSub => {
+                  const rSub = rq.y.find(y => String(y.key).toUpperCase() === String(stSub.key).toUpperCase());
+                  if (rSub && rSub.hinhAnh && !stSub.hinhAnh) {
+                    stSub.hinhAnh = rSub.hinhAnh;
+                    hasPatched = true;
+                  }
+                });
+              }
+            }
+          });
+        }
+      });
+
+      if (hasPatched) {
+        // Cập nhật lại activeExam nếu học sinh đang trong phòng thi
+        if (typeof activeExam !== "undefined" && activeExam && typeof renderStudentQuestionCards === "function") {
+          const patchedActive = examList.find(e => e.maDe === activeExam.maDe);
+          if (patchedActive && Array.isArray(activeExam.cauHoi)) {
+            const pMap = {};
+            (patchedActive.cauHoi || []).forEach(q => { pMap[q.id] = q; });
+            activeExam.cauHoi.forEach(q => {
+              const pq = pMap[q.id];
+              if (pq) {
+                if (pq.hinhAnh) q.hinhAnh = pq.hinhAnh;
+                if (Array.isArray(pq.luaChon) && Array.isArray(q.luaChon)) {
+                  q.luaChon.forEach(opt => {
+                    const po = pq.luaChon.find(o => String(o.key).toUpperCase() === String(opt.key).toUpperCase());
+                    if (po && po.hinhAnh) opt.hinhAnh = po.hinhAnh;
+                  });
+                }
+              }
+            });
+            renderStudentQuestionCards();
+          }
+        }
+        try {
+          const cacheKey = "EduTest_CachedAvailableExams_" + (currentStudent?.username || "").trim().toUpperCase();
+          localStorage.setItem(cacheKey, JSON.stringify(examList));
+        } catch (e) {}
+      }
+    }
+  } catch (err) {
+    console.warn("autoPatchMissingExamImages warning:", err);
+  }
+}
+
 async function loadAvailableExams() {
   const grid = document.getElementById("studentExamsGrid");
 
@@ -646,6 +751,7 @@ async function loadAvailableExams() {
       if (Array.isArray(parsedCache) && parsedCache.length > 0) {
         availableExams = parsedCache;
         renderExamList(availableExams);
+  autoPatchMissingExamImages(availableExams);
         hasCachedRender = true;
       }
     }
@@ -1494,6 +1600,7 @@ function enterExamRoom(exam) {
       }
     }
     proceedIntoExamRoom(exam, false);
+    autoPatchMissingExamImages([exam]);
   }
 }
 
