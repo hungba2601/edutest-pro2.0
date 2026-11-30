@@ -3747,8 +3747,7 @@ function openExamReviewModal() {
           </div>
           ${essayBadgeHtml}
         </div>
-        <div style="font-size: 0.95rem; font-weight: 600; color: #1e293b; margin-bottom: 0.75rem; line-height: 1.5; white-space: pre-wrap !important; word-break: break-word;">
-          ${escapeHtml(item.noiDung || "Chưa có đề bài.")}
+        <div style="font-size: 0.95rem; font-weight: 600; color: #1e293b; margin-bottom: 0.75rem; line-height: 1.5; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(item.noiDung || "Chưa có đề bài.")}
           ${item.hinhAnh ? `
             <div style="margin: 0.65rem 0; text-align: center; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #cbd5e1;">
               <img src="${item.hinhAnh}" alt="Hình minh họa câu ${essayId}" style="max-width: 100%; max-height: 380px; border-radius: 6px; object-fit: contain; cursor: zoom-in; display: inline-block;" onclick="window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu ${essayId} (Tự luận)')" title="Bấm vào để xem ảnh lớn hơn">

@@ -488,6 +488,12 @@ function restoreMultilineFormatting(str) {
   s = s.replace(/([.?!;:]|\))[ \t\u00A0]+([+*])[ \t\u00A0]+/g, "$1\n$2 ");
   s = s.replace(/([.?!;:]|\))[ \t\u00A0]+((?:Ý|ý)\s*\d+[\.:])[ \t\u00A0]*/g, "$1\n$2 ");
 
+  // Xóa khoảng trắng thụt lề ở đầu mỗi dòng để các dòng luôn thẳng hàng sát lề trái
+  s = s.split('\n').map(line => line.trimStart()).join('\n');
+
+  // Rút gọn các dòng trống liên tiếp thành tối đa 1 dòng trống
+  s = s.replace(/\n{3,}/g, "\n\n");
+
   return s.trim();
 }
 
@@ -3360,9 +3366,7 @@ function renderQuestionsPreview(questions) {
 
         <div style="margin-bottom: 0.5rem;">
           <div style="font-size: 0.78rem; font-weight: 700; color: #64748b; margin-bottom: 0.2rem;">Đề bài tự luận:</div>
-          <div class="q-prompt-editable q-essay-prompt" contenteditable="true" data-index="${eqIdx}" style="min-height: 48px; background: #ffffff; padding: 0.6rem 0.85rem; border-radius: 8px; border: 1px solid #e2e8f0; white-space: pre-wrap !important; word-break: break-word;">
-            ${escapeHtml(eq.noiDung)}
-          </div>
+          <div class="q-prompt-editable q-essay-prompt" contenteditable="true" data-index="${eqIdx}" style="min-height: 48px; background: #ffffff; padding: 0.6rem 0.85rem; border-radius: 8px; border: 1px solid #e2e8f0; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(eq.noiDung)}</div>
           ${eq.hinhAnh ? `
             <div class="preview-essay-image-card" style="margin-top: 0.5rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.5rem 0.75rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; flex-wrap: wrap; gap: 0.35rem;">
@@ -3435,9 +3439,7 @@ function createQuestionReviewCard(q, realIdx, type) {
       <button type="button" class="btn-delete-q" data-index="${realIdx}">Xóa câu này</button>
     </div>
 
-    <div class="q-prompt-editable" contenteditable="true" data-index="${realIdx}" data-field="noiDung" style="white-space: pre-wrap !important; word-break: break-word;">
-      ${escapeHtml(q.noiDung)}
-    </div>
+    <div class="q-prompt-editable" contenteditable="true" data-index="${realIdx}" data-field="noiDung" style="white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(q.noiDung)}</div>
 
     ${isTf ? renderTfOptionsPreview(q, realIdx) : renderMcOptionsPreview(q, realIdx)}
   `;
@@ -4732,9 +4734,7 @@ function previewExamModal(maDe) {
             </div>
             <span style="font-size: 0.82rem; font-weight: 800; color: #1d4ed8; background: #eff6ff; border: 1.5px solid #bfdbfe; padding: 0.2rem 0.65rem; border-radius: 6px;">${qDiem} đ</span>
           </div>
-          <div style="font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.55; margin-bottom: 0.85rem; white-space: pre-wrap !important; word-break: break-word;">
-            ${escapeHtml(restoreMultilineFormatting(q.noiDung))}
-          </div>
+          <div style="font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.55; margin-bottom: 0.85rem; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(q.noiDung))}</div>
           <table style="width: 100%; font-size: 0.9rem; border-collapse: collapse; border: 1.5px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
             <thead>
               <tr style="background: #f1f5f9; color: #334155; border-bottom: 1.5px solid #cbd5e1;">
@@ -4767,9 +4767,7 @@ function previewExamModal(maDe) {
             </div>
             <span style="font-size: 0.82rem; font-weight: 800; color: #1d4ed8; background: #eff6ff; border: 1.5px solid #bfdbfe; padding: 0.2rem 0.65rem; border-radius: 6px;">${qDiem} đ</span>
           </div>
-          <div style="font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.55; margin-bottom: 0.85rem; white-space: pre-wrap !important; word-break: break-word;">
-            ${escapeHtml(restoreMultilineFormatting(q.noiDung))}
-          </div>
+          <div style="font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.55; margin-bottom: 0.85rem; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(q.noiDung))}</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.65rem;">
             ${(q.luaChon || []).map(opt => {
               const isCorrect = String(opt.key).toUpperCase() === String(q.dapAnDung).toUpperCase();
@@ -7950,9 +7948,7 @@ function openStudentDetailModal(record) {
           <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #047857; margin-bottom: 0.35rem; text-transform: uppercase;">
             Bài làm của thí sinh:
           </label>
-          <div style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.85rem 1rem; font-size: 0.92rem; color: #0f172a; line-height: 1.6; white-space: pre-wrap; min-height: 60px;">
-            ${studentAns ? escapeHtml(studentAns) : '<em style="color: #94a3b8;">(Thí sinh không làm câu hỏi này hoặc để trống bài làm)</em>'}
-          </div>
+          <div style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 0.85rem 1rem; font-size: 0.92rem; color: #0f172a; line-height: 1.6; white-space: pre-wrap; min-height: 60px;">${studentAns ? escapeHtml(studentAns) : '<em style="color: #94a3b8;">(Thí sinh không làm câu hỏi này hoặc để trống bài làm)</em>'}</div>
         </div>
       `;
 
