@@ -2806,14 +2806,25 @@ function renderEssayQuestionsEditor() {
 
     const imageHtml = eq.hinhAnh ? `
       <div class="essay-image-card" style="margin: 0.55rem 0; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.65rem 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; flex-wrap: wrap; gap: 0.4rem;">
-          <span style="font-size: 0.8rem; font-weight: 700; color: #047857; display: flex; align-items: center; gap: 5px;">
-            <span>🖼️ Hình ảnh minh họa câu ${eq.id}</span>
-            <span style="font-size: 0.72rem; color: #64748b; font-weight: 500;">(Đã lưu kèm đề bài)</span>
-          </span>
-          <div style="display: flex; gap: 6px;">
-            <button type="button" class="btn-change-essay-image" data-index="${idx}" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🔄 Đổi ảnh</button>
-            <button type="button" class="btn-remove-essay-image" data-index="${idx}" style="background: #fef2f2; border: 1px solid #fecdd3; color: #dc2626; font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🗑️ Xóa ảnh</button>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap; gap: 0.45rem;">
+          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+            <span style="font-size: 0.82rem; font-weight: 700; color: #047857; display: flex; align-items: center; gap: 4px;">
+              <span>🖼️ Ảnh Câu ${eq.id}</span>
+            </span>
+            <div style="display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 6px;">
+              <span style="font-size: 0.72rem; color: #475569; font-weight: 600;">Vị trí ảnh:</span>
+              <select class="essay-image-pos-select-editor" data-index="${idx}" style="font-size: 0.72rem; font-weight: 700; border: none; background: transparent; color: #0f172a; outline: none; cursor: pointer;">
+                <option value="after_first_line" ${eq.viTriHinhAnh !== 'bottom' ? 'selected' : ''}>Sau câu mở đầu (Khuyên dùng)</option>
+                <option value="bottom" ${eq.viTriHinhAnh === 'bottom' ? 'selected' : ''}>Ở cuối đề bài</option>
+              </select>
+            </div>
+            <button type="button" class="btn-insert-image-placeholder-editor" data-index="${idx}" style="background: #faf5ff; border: 1px solid #d8b4fe; color: #7e22ce; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; cursor: pointer;" title="Chèn thẻ [HÌNH_ẢNH] vào vị trí mong muốn">📍 Chèn thẻ [HÌNH_ẢNH]</button>
+          </div>
+          <div style="display: flex; gap: 5px; align-items: center;">
+            <button type="button" class="btn-paste-clipboard-img-editor" data-index="${idx}" style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; cursor: pointer;" title="Dán ảnh mới từ bộ nhớ tạm Clipboard">📋 Dán đè (Ctrl+V)</button>
+            <button type="button" class="btn-change-essay-image" data-index="${idx}" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🔄 Đổi ảnh</button>
+            <button type="button" class="btn-zoom-essay-image" data-index="${idx}" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #1e293b; font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🔍 Xem to</button>
+            <button type="button" class="btn-remove-essay-image" data-index="${idx}" style="background: #fef2f2; border: 1px solid #fecdd3; color: #dc2626; font-size: 0.75rem; font-weight: 600; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🗑️ Xóa</button>
           </div>
         </div>
         <div style="text-align: center; background: #f8fafc; border-radius: 6px; padding: 0.4rem; border: 1px solid #e2e8f0;">
@@ -2821,17 +2832,22 @@ function renderEssayQuestionsEditor() {
         </div>
       </div>
     ` : `
-      <div class="essay-image-dropzone" data-index="${idx}" tabindex="0" title="Bấm để chọn file ảnh, hoặc bấm vào đây / vào ô đề bài rồi nhấn Ctrl+V để dán ảnh chụp màn hình" style="margin: 0.55rem 0; border: 1.5px dashed #94a3b8; border-radius: 8px; padding: 0.55rem 0.85rem; background: #f8fafc; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; cursor: pointer; transition: all 0.2s;">
+      <div class="essay-image-dropzone" data-index="${idx}" style="margin: 0.55rem 0; border: 1.5px dashed #94a3b8; border-radius: 8px; padding: 0.65rem 0.85rem; background: #f8fafc; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <div style="width: 32px; height: 32px; border-radius: 6px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0;">🖼️</div>
+          <div style="width: 34px; height: 34px; border-radius: 6px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">🖼️</div>
           <div>
-            <div style="font-size: 0.82rem; font-weight: 700; color: #334155;">Dán ảnh minh họa (Ctrl+V) hoặc Bấm vào đây để chọn ảnh</div>
-            <div style="font-size: 0.73rem; color: #64748b;">Dán trực tiếp ảnh bảng tính Excel, sơ đồ, bảng số liệu từ Snipping Tool, Zalo, Word</div>
+            <div style="font-size: 0.83rem; font-weight: 700; color: #1e293b;">Đính kèm ảnh bảng tính / sơ đồ cho Câu ${eq.id}</div>
+            <div style="font-size: 0.74rem; color: #64748b;">Bấm <strong>Dán ảnh (Ctrl+V)</strong> hoặc chọn file ảnh từ máy tính</div>
           </div>
         </div>
-        <button type="button" class="btn-browse-essay-image" data-index="${idx}" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; font-weight: 700; color: #0284c7; cursor: pointer; pointer-events: none;">
-          📁 Chọn ảnh
-        </button>
+        <div style="display: flex; gap: 6px;">
+          <button type="button" class="btn-paste-clipboard-img-editor" data-index="${idx}" style="background: #ecfdf5; border: 1.5px solid #10b981; color: #047857; font-size: 0.78rem; font-weight: 700; padding: 5px 12px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 1px 3px rgba(16, 185, 129, 0.2);" title="Dán ảnh bảng tính từ bộ nhớ tạm (Snipping Tool, Zalo, Excel...)">
+            📋 Dán ảnh (Ctrl+V)
+          </button>
+          <button type="button" class="btn-browse-essay-image" data-index="${idx}" style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; padding: 5px 12px; font-size: 0.78rem; font-weight: 700; color: #0284c7; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+            📁 Chọn file ảnh
+          </button>
+        </div>
       </div>
     `;
 
@@ -2944,13 +2960,69 @@ function renderEssayQuestionsEditor() {
     });
   });
 
-  // Bắt sự kiện vùng Dropzone dán ảnh hoặc bấm để chọn ảnh
-  container.querySelectorAll(".essay-image-dropzone").forEach(dz => {
-    dz.addEventListener("click", () => {
-      const idx = dz.dataset.index;
+  // Bắt sự kiện nút Dán ảnh từ Clipboard trong Editor
+  container.querySelectorAll(".btn-paste-clipboard-img-editor").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const idx = parseInt(btn.dataset.index);
+      await pasteImageFromClipboard(idx);
+    });
+  });
+
+  // Bắt sự kiện nút Chèn thẻ vị trí [HÌNH_ẢNH] trong Editor
+  container.querySelectorAll(".btn-insert-image-placeholder-editor").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.index);
+      if (parsedEssayQuestions && parsedEssayQuestions[idx]) {
+        let cur = parsedEssayQuestions[idx].noiDung || "";
+        if (!cur.includes("[HÌNH_ẢNH]")) {
+          const lines = cur.split("\n");
+          if (lines.length >= 2) {
+            lines.splice(1, 0, "[HÌNH_ẢNH]");
+            parsedEssayQuestions[idx].noiDung = lines.join("\n");
+          } else {
+            parsedEssayQuestions[idx].noiDung = cur + "\n[HÌNH_ẢNH]";
+          }
+        }
+        renderEssayQuestionsEditor();
+        renderQuestionsPreview(parsedQuestions);
+        showToast("Đã chèn thẻ [HÌNH_ẢNH]", "Đã đặt vị trí ảnh minh họa vào câu " + (idx + 1) + ". Ảnh sẽ hiển thị đúng tại dòng này!", "success", 3000);
+      }
+    });
+  });
+
+  // Bắt sự kiện đổi vị trí ảnh trong Editor
+  container.querySelectorAll(".essay-image-pos-select-editor").forEach(sel => {
+    sel.addEventListener("change", (e) => {
+      const idx = parseInt(e.target.dataset.index);
+      if (parsedEssayQuestions && parsedEssayQuestions[idx]) {
+        parsedEssayQuestions[idx].viTriHinhAnh = e.target.value;
+        renderQuestionsPreview(parsedQuestions);
+        showToast("Đã đổi vị trí ảnh", "Ảnh Câu " + (idx + 1) + " sẽ hiển thị " + (e.target.value === 'bottom' ? 'ở cuối đề bài' : 'ngay sau câu mở đầu') + ".", "info", 2000);
+      }
+    });
+  });
+
+  // Bắt sự kiện nút Chọn file ảnh từ máy tính trong Editor
+  container.querySelectorAll(".btn-browse-essay-image").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = btn.dataset.index;
       const fileInp = container.querySelector(`.essay-image-file-input[data-index="${idx}"]`);
       if (fileInp) fileInp.click();
     });
+  });
+
+  // Bắt sự kiện nút Xem to ảnh trong Editor
+  container.querySelectorAll(".btn-zoom-essay-image").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.index);
+      if (parsedEssayQuestions[idx] && parsedEssayQuestions[idx].hinhAnh) {
+        window.openEduTestImageLightbox && window.openEduTestImageLightbox(parsedEssayQuestions[idx].hinhAnh, "Hình ảnh minh họa Câu " + (idx + 1) + " (Tự luận)");
+      }
+    });
+  });
+
+  // Bắt sự kiện vùng Dropzone dán ảnh (chỉ lắng nghe paste, không kích hoạt click toàn vùng)
+  container.querySelectorAll(".essay-image-dropzone").forEach(dz => {
     dz.addEventListener("paste", async (e) => {
       const clipboardData = e.clipboardData || window.clipboardData;
       if (!clipboardData || !clipboardData.items) return;
@@ -3136,6 +3208,100 @@ function compressImageToDataUrl(fileOrBlobOrUrl, maxW = 750, maxH = 550, quality
       reject(new Error("Định dạng dữ liệu ảnh không hỗ trợ!"));
     }
   });
+}
+
+let lastActiveEssayIdx = 0;
+
+/**
+ * Hàm hỗ trợ đọc và dán ảnh trực tiếp từ bộ nhớ tạm Clipboard (Hỗ trợ Snipping Tool, Zalo, Excel screenshot...)
+ */
+async function pasteImageFromClipboard(eqIdx) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        for (const type of item.types) {
+          if (type.startsWith("image/")) {
+            const blob = await item.getType(type);
+            await handleAttachEssayImage(blob, eqIdx);
+            showToast("Đã dán ảnh thành công! 🖼️", "Đã chèn ảnh chụp bảng tính vào Câu " + (eqIdx + 1) + ".", "success", 3000);
+            return;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("navigator.clipboard.read warning:", err);
+  }
+
+  // Fallback: Tự động focus vào ô câu hỏi để Thầy/Cô chỉ cần bấm tổ hợp phím Ctrl + V
+  const promptEl = document.querySelector(`.q-essay-prompt[data-index="${eqIdx}"]`) || document.querySelector(`.essay-content-input[data-index="${eqIdx}"]`);
+  if (promptEl) {
+    promptEl.focus();
+    showToast(
+      "Dán ảnh bằng Ctrl + V", 
+      "Đã sẵn sàng nhận ảnh cho Câu " + (eqIdx + 1) + "! Thầy/Cô chỉ cần nhấn tổ hợp phím Ctrl + V để dán ngay ảnh chụp bảng tính vào.", 
+      "info", 
+      4500
+    );
+  } else {
+    const fileInp = document.querySelector(`.preview-essay-file-input[data-index="${eqIdx}"]`) || document.querySelector(`.essay-image-file-input[data-index="${eqIdx}"]`);
+    if (fileInp) fileInp.click();
+  }
+}
+
+/**
+ * Render nội dung câu hỏi tự luận kèm hình ảnh minh họa đúng vị trí mong muốn
+ * 1. Nếu có thẻ [HÌNH_ẢNH] hoặc [ANH] hoặc {{HINH_ANH}}: Hiển thị ảnh tại đúng vị trí thẻ đó.
+ * 2. Tự động (auto) hoặc after_first_line: Tự động chèn ngay sau câu mở đầu (ví dụ: "Cho bảng dữ liệu sau:")
+ * 3. Ở cuối đề bài (bottom): Đặt ảnh ở cuối văn bản câu hỏi.
+ */
+function renderEssayContentWithImage(noiDung, hinhAnh, viTriHinhAnh = "auto", qId = 1, options = {}) {
+  const cleanText = restoreMultilineFormatting(noiDung || "");
+  const clickHandler = options.lightboxHandler || "window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu " + qId + " (Tự luận)')";
+
+  if (!hinhAnh) {
+    return `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55;">${escapeHtml(cleanText)}</div>`;
+  }
+
+  const imageCardHtml = `
+    <div class="essay-inline-image-box" style="text-align: center; margin: 0.65rem 0; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #e2e8f0;">
+      <img src="${hinhAnh}" alt="Hình minh họa câu ${qId}" style="max-height: 380px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="${clickHandler}" title="Bấm vào để xem ảnh lớn hơn">
+    </div>
+  `;
+
+  // 1. Tag [HÌNH_ẢNH] / [ANH] / [HINH_ANH] / {{HINH_ANH}}
+  const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i;
+  if (tagRegex.test(cleanText)) {
+    const parts = cleanText.split(tagRegex);
+    const beforeText = (parts[0] || "").trim();
+    const afterText = (parts.slice(1).join("\n") || "").trim();
+
+    return `
+      ${beforeText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(beforeText)}</div>` : ''}
+      ${imageCardHtml}
+      ${afterText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeHtml(afterText)}</div>` : ''}
+    `;
+  }
+
+  // 2. Chế độ sau dòng mở đầu (after_first_line hoặc auto)
+  const lines = cleanText.split("\n").filter(l => l.trim().length > 0);
+  const isAfterFirst = viTriHinhAnh === "after_first_line" || viTriHinhAnh === "auto" || !viTriHinhAnh;
+  if (isAfterFirst && lines.length >= 2) {
+    const firstLine = lines[0];
+    const restLines = lines.slice(1).join("\n");
+    return `
+      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(firstLine)}</div>
+      ${imageCardHtml}
+      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeHtml(restLines)}</div>
+    `;
+  }
+
+  // 3. Mặc định ở cuối đề bài
+  return `
+    <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(cleanText)}</div>
+    ${imageCardHtml}
+  `;
 }
 
 async function handleAttachEssayImage(file, idx) {
@@ -3367,40 +3533,59 @@ function renderQuestionsPreview(questions) {
         <div style="margin-bottom: 0.5rem;">
           <div style="font-size: 0.78rem; font-weight: 700; color: #64748b; margin-bottom: 0.2rem;">Đề bài tự luận:</div>
           <div class="q-prompt-editable q-essay-prompt" contenteditable="true" data-index="${eqIdx}" style="min-height: 48px; background: #ffffff; padding: 0.6rem 0.85rem; border-radius: 8px; border: 1px solid #e2e8f0; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(eq.noiDung)}</div>
-          ${eq.hinhAnh ? `
-            <div class="preview-essay-image-card" style="margin-top: 0.5rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.5rem 0.75rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; flex-wrap: wrap; gap: 0.35rem;">
-                <span style="font-size: 0.78rem; font-weight: 700; color: #047857; display: flex; align-items: center; gap: 4px;">
-                  <span>🖼️ Hình minh họa Câu ${eq.id}</span>
-                  <span style="font-size: 0.72rem; color: #64748b; font-weight: 500;">(Đã lưu kèm đề)</span>
-                </span>
-                <div style="display: flex; gap: 5px;">
-                  <button type="button" class="btn-preview-zoom-essay-img" data-index="${eqIdx}" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #1e293b; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">🔍 Phóng to</button>
-                  <button type="button" class="btn-preview-change-essay-img" data-index="${eqIdx}" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">🔄 Thay ảnh</button>
-                  <button type="button" class="btn-preview-remove-essay-img" data-index="${eqIdx}" style="background: #fef2f2; border: 1px solid #fecdd3; color: #dc2626; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; cursor: pointer;">🗑️ Xóa</button>
+
+${eq.hinhAnh ? `
+            <div class="preview-essay-image-card" style="margin-top: 0.5rem; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.65rem 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; flex-wrap: wrap; gap: 0.45rem;">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  <span style="font-size: 0.82rem; font-weight: 700; color: #047857; display: flex; align-items: center; gap: 4px;">
+                    <span>🖼️ Ảnh Câu ${eq.id}</span>
+                  </span>
+                  <div style="display: inline-flex; align-items: center; gap: 4px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 6px;">
+                    <span style="font-size: 0.72rem; color: #475569; font-weight: 600;">Vị trí ảnh:</span>
+                    <select class="essay-image-pos-select" data-index="${eqIdx}" style="font-size: 0.72rem; font-weight: 700; border: none; background: transparent; color: #0f172a; outline: none; cursor: pointer;">
+                      <option value="after_first_line" ${eq.viTriHinhAnh !== 'bottom' ? 'selected' : ''}>Sau câu mở đầu (Khuyên dùng)</option>
+                      <option value="bottom" ${eq.viTriHinhAnh === 'bottom' ? 'selected' : ''}>Ở cuối đề bài</option>
+                    </select>
+                  </div>
+                  <button type="button" class="btn-insert-image-placeholder" data-index="${eqIdx}" style="background: #faf5ff; border: 1px solid #d8b4fe; color: #7e22ce; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; cursor: pointer;" title="Chèn thẻ [HÌNH_ẢNH] vào vị trí con trỏ để đặt ảnh vào đúng dòng mong muốn">📍 Chèn thẻ [HÌNH_ẢNH]</button>
+                </div>
+                <div style="display: flex; gap: 5px; align-items: center;">
+                  <button type="button" class="btn-preview-paste-clipboard-img" data-index="${eqIdx}" style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; cursor: pointer;" title="Dán ảnh mới từ bộ nhớ tạm Clipboard">📋 Dán đè (Ctrl+V)</button>
+                  <button type="button" class="btn-preview-change-essay-img" data-index="${eqIdx}" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🔄 Đổi ảnh</button>
+                  <button type="button" class="btn-preview-zoom-essay-img" data-index="${eqIdx}" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #1e293b; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🔍 Xem to</button>
+                  <button type="button" class="btn-preview-remove-essay-img" data-index="${eqIdx}" style="background: #fef2f2; border: 1px solid #fecdd3; color: #dc2626; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; cursor: pointer;">🗑️ Xóa</button>
                 </div>
               </div>
               <div style="text-align: center; background: #f8fafc; border-radius: 6px; padding: 4px; border: 1px solid #e2e8f0;">
-                <img src="${eq.hinhAnh}" alt="Hình minh họa câu ${eq.id}" class="preview-essay-img-thumb" data-index="${eqIdx}" style="max-height: 240px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu ${eq.id} (Tự luận)')" title="Bấm vào để phóng to hình ảnh">
+                <img src="${eq.hinhAnh}" alt="Hình minh họa câu ${eq.id}" class="preview-essay-img-thumb" data-index="${eqIdx}" style="max-height: 250px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu ${eq.id} (Tự luận)')" title="Bấm vào để phóng to hình ảnh">
               </div>
               <input type="file" class="preview-essay-file-input" data-index="${eqIdx}" accept="image/*" style="display: none;">
             </div>
           ` : `
-            <div class="preview-essay-image-trigger" data-index="${eqIdx}" tabindex="0" title="Bấm vào để chọn file ảnh hoặc nhấn Ctrl+V trực tiếp vào ô đề bài để dán ảnh minh họa bảng tính/sơ đồ cho câu hỏi này" style="margin-top: 0.45rem; display: flex; align-items: center; justify-content: space-between; background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 6px; padding: 0.4rem 0.75rem; cursor: pointer; transition: all 0.2s;">
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <span style="font-size: 1.1rem;">🖼️</span>
-                <div>
-                  <span style="font-size: 0.78rem; font-weight: 700; color: #334155;">Đính kèm ảnh minh họa câu ${eq.id}</span>
-                  <span style="font-size: 0.72rem; color: #64748b; margin-left: 4px;">(Ctrl+V hoặc bấm vào đây để chọn ảnh bảng tính/sơ đồ)</span>
+            <div class="preview-essay-image-zone" data-index="${eqIdx}" style="margin-top: 0.5rem; background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 8px; padding: 0.65rem 0.85rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-size: 1.3rem;">🖼️</span>
+                  <div>
+                    <div style="font-size: 0.82rem; font-weight: 700; color: #1e293b;">Đính kèm ảnh bảng tính / sơ đồ cho Câu ${eq.id}</div>
+                    <div style="font-size: 0.74rem; color: #64748b;">Nhấn <strong>Ctrl+V</strong> vào ô đề bài, bấm nút Dán ảnh, hoặc chọn file từ máy tính</div>
+                  </div>
+                </div>
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" class="btn-preview-paste-clipboard-img" data-index="${eqIdx}" style="background: #ecfdf5; border: 1.5px solid #10b981; color: #047857; font-size: 0.78rem; font-weight: 700; padding: 5px 12px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 1px 3px rgba(16, 185, 129, 0.2);" title="Dán ảnh bảng tính từ bộ nhớ tạm (Snipping Tool, Zalo, Excel...)">
+                    📋 Dán ảnh (Ctrl+V)
+                  </button>
+                  <button type="button" class="btn-preview-browse-img" data-index="${eqIdx}" style="background: #ffffff; border: 1.5px solid #cbd5e1; color: #0284c7; font-size: 0.78rem; font-weight: 700; padding: 5px 12px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
+                    📁 Chọn file ảnh
+                  </button>
                 </div>
               </div>
-              <button type="button" class="btn-preview-browse-img" data-index="${eqIdx}" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 0.75rem; color: #0284c7; font-weight: 700; padding: 2px 8px; cursor: pointer; pointer-events: none;">+ Chọn ảnh</button>
               <input type="file" class="preview-essay-file-input" data-index="${eqIdx}" accept="image/*" style="display: none;">
             </div>
           `}
-        </div>
 
-        <div style="margin-top: 0.5rem; background: #f0fdf4; border: 1.5px dashed #86efac; border-radius: 8px; padding: 0.55rem 0.85rem;">
+<div style="margin-top: 0.5rem; background: #f0fdf4; border: 1.5px dashed #86efac; border-radius: 8px; padding: 0.55rem 0.85rem;">
           <div style="font-size: 0.8rem; font-weight: 700; color: #166534; margin-bottom: 0.3rem; display: flex; align-items: center; gap: 4px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
             <span>Đáp án câu tự luận đúng (Học sinh xem lại khi ôn tập):</span>
@@ -3636,6 +3821,70 @@ function attachPreviewEvents() {
           }
         }
       }
+    });
+  });
+
+  // Ghi nhớ câu tự luận đang thao tác
+  document.querySelectorAll(".q-essay-prompt, .essay-content-input, .essay-answer-input").forEach(el => {
+    el.addEventListener("focus", () => {
+      const idx = parseInt(el.dataset.index);
+      if (!isNaN(idx)) lastActiveEssayIdx = idx;
+    });
+    el.addEventListener("click", () => {
+      const idx = parseInt(el.dataset.index);
+      if (!isNaN(idx)) lastActiveEssayIdx = idx;
+    });
+  });
+
+  // Lắng nghe nút Dán ảnh từ Clipboard
+  document.querySelectorAll(".btn-preview-paste-clipboard-img").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const idx = parseInt(btn.dataset.index);
+      await pasteImageFromClipboard(idx);
+    });
+  });
+
+  // Lắng nghe nút Chèn thẻ vị trí [HÌNH_ẢNH]
+  document.querySelectorAll(".btn-insert-image-placeholder").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.dataset.index);
+      if (parsedEssayQuestions && parsedEssayQuestions[idx]) {
+        let cur = parsedEssayQuestions[idx].noiDung || "";
+        if (!cur.includes("[HÌNH_ẢNH]")) {
+          // Tự động chèn sau dòng 1 nếu có, hoặc ở cuối
+          const lines = cur.split("\n");
+          if (lines.length >= 2) {
+            lines.splice(1, 0, "[HÌNH_ẢNH]");
+            parsedEssayQuestions[idx].noiDung = lines.join("\n");
+          } else {
+            parsedEssayQuestions[idx].noiDung = cur + "\n[HÌNH_ẢNH]";
+          }
+        }
+        renderEssayQuestionsEditor();
+        renderQuestionsPreview(parsedQuestions);
+        showToast("Đã chèn thẻ [HÌNH_ẢNH]", "Đã đặt vị trí ảnh minh họa vào câu " + (idx + 1) + ". Ảnh sẽ hiển thị đúng tại dòng này!", "success", 3000);
+      }
+    });
+  });
+
+  // Lắng nghe thay đổi vị trí ảnh
+  document.querySelectorAll(".essay-image-pos-select").forEach(sel => {
+    sel.addEventListener("change", (e) => {
+      const idx = parseInt(e.target.dataset.index);
+      if (parsedEssayQuestions && parsedEssayQuestions[idx]) {
+        parsedEssayQuestions[idx].viTriHinhAnh = e.target.value;
+        renderQuestionsPreview(parsedQuestions);
+        showToast("Đã đổi vị trí ảnh", "Ảnh Câu " + (idx + 1) + " sẽ hiển thị " + (e.target.value === 'bottom' ? 'ở cuối đề bài' : 'ngay sau câu mở đầu') + ".", "info", 2000);
+      }
+    });
+  });
+
+  // Lắng nghe nút Chọn file ảnh
+  document.querySelectorAll(".btn-preview-browse-img").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = btn.dataset.index;
+      const fileInp = document.querySelector(`.preview-essay-file-input[data-index="${idx}"]`);
+      if (fileInp) fileInp.click();
     });
   });
 
@@ -4809,12 +5058,7 @@ function previewExamModal(maDe) {
               <strong style="color: #7e22ce; font-size: 0.95rem;">Câu ${eqIdx + 1} (Tự luận)</strong>
               <span style="font-size: 0.82rem; font-weight: 800; color: #7e22ce; background: #f3e8ff; border: 1px solid #d8b4fe; padding: 0.15rem 0.55rem; border-radius: 6px;">${eq.diem !== undefined ? eq.diem : 1} đ</span>
             </div>
-            <p style="font-size: 0.93rem; color: #0f172a; font-weight: 600; line-height: 1.55; margin: 0; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(eq.noiDung || ''))}</p>
-            ${eq.hinhAnh ? `
-              <div style="margin-top: 0.5rem; text-align: center; background: #f8fafc; border-radius: 6px; padding: 4px; border: 1px solid #e2e8f0;">
-                <img src="${eq.hinhAnh}" alt="Hình minh họa câu ${eqIdx + 1}" style="max-height: 220px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu ${eqIdx + 1} (Tự luận)')" title="Bấm vào để xem ảnh phóng to">
-              </div>
-            ` : ''}
+            ${renderEssayContentWithImage(eq.noiDung, eq.hinhAnh, eq.viTriHinhAnh, eqIdx + 1)}
             ${eq.dapAn ? `<div style="margin-top: 0.5rem; font-size: 0.85rem; color: #059669; background: #ecfdf5; padding: 0.4rem 0.6rem; border-radius: 6px; white-space: pre-wrap !important; word-break: break-word;"><strong>Đáp án mẫu:</strong> ${escapeHtml(restoreMultilineFormatting(eq.dapAn))}</div>` : ''}
           </div>
         `;
@@ -15346,3 +15590,57 @@ window.deleteHubServer = async function(cleanMa) {
     showToast("Lỗi kết nối ❌", err.message || err.toString(), "error", 4000);
   }
 };
+
+// ============================================================================
+// LẮNG NGHE TỔ HỢP PHÍM CTRL + V TOÀN CỤC ĐỂ DÁN ẢNH TỰ LUẬN NHANH CHÓNG
+// ============================================================================
+window.addEventListener("paste", async (e) => {
+  const cd = e.clipboardData || window.clipboardData;
+  if (!cd) return;
+
+  // Kiểm tra có dữ liệu ảnh hay không
+  let imageFile = null;
+  if (cd.items) {
+    for (let i = 0; i < cd.items.length; i++) {
+      const it = cd.items[i];
+      if (it.type && it.type.startsWith("image/")) {
+        imageFile = it.getAsFile();
+        break;
+      }
+    }
+  }
+  if (!imageFile && cd.files && cd.files.length > 0) {
+    for (let i = 0; i < cd.files.length; i++) {
+      if (cd.files[i].type && cd.files[i].type.startsWith("image/")) {
+        imageFile = cd.files[i];
+        break;
+      }
+    }
+  }
+
+  if (!imageFile) return;
+
+  // Xác định câu tự luận mục tiêu
+  let targetIdx = -1;
+  const activeEl = document.activeElement;
+  if (activeEl) {
+    if (activeEl.dataset && activeEl.dataset.index !== undefined) {
+      targetIdx = parseInt(activeEl.dataset.index);
+    } else {
+      const card = activeEl.closest(".question-review-card[data-essay-index], .essay-editor-item[data-index]");
+      if (card) {
+        targetIdx = parseInt(card.dataset.essayIndex !== undefined ? card.dataset.essayIndex : card.dataset.index);
+      }
+    }
+  }
+
+  if (isNaN(targetIdx) || targetIdx < 0) {
+    targetIdx = lastActiveEssayIdx >= 0 ? lastActiveEssayIdx : 0;
+  }
+
+  if (targetIdx >= 0 && typeof parsedEssayQuestions !== "undefined" && parsedEssayQuestions[targetIdx]) {
+    e.preventDefault();
+    await handleAttachEssayImage(imageFile, targetIdx);
+    showToast("Đã dán ảnh thành công! 🖼️", "Đã dán ảnh bảng tính từ clipboard vào Câu " + (targetIdx + 1) + ".", "success", 2500);
+  }
+});

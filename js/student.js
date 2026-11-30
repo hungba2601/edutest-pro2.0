@@ -1,5 +1,57 @@
 
 /**
+ * Render nội dung câu hỏi tự luận kèm hình ảnh minh họa đúng vị trí mong muốn cho Học Sinh
+ */
+function renderEssayContentWithImage(noiDung, hinhAnh, viTriHinhAnh = "auto", qId = 1, options = {}) {
+  const cleanText = restoreMultilineFormatting(noiDung || "");
+  const clickHandler = options.lightboxHandler || "window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu " + qId + " (Tự luận)')";
+
+  if (!hinhAnh) {
+    return `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55;">${escapeHtml(cleanText)}</div>`;
+  }
+
+  const imageCardHtml = `
+    <div class="essay-inline-image-box" style="text-align: center; margin: 0.65rem 0; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #e2e8f0;">
+      <img src="${hinhAnh}" alt="Hình minh họa câu ${qId}" style="max-height: 380px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="${clickHandler}" title="Bấm vào để xem ảnh lớn hơn">
+    </div>
+  `;
+
+  // 1. Thẻ [HÌNH_ẢNH] / [ANH] / [HINH_ANH] / {{HINH_ANH}}
+  const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i;
+  if (tagRegex.test(cleanText)) {
+    const parts = cleanText.split(tagRegex);
+    const beforeText = (parts[0] || "").trim();
+    const afterText = (parts.slice(1).join("\n") || "").trim();
+
+    return `
+      ${beforeText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(beforeText)}</div>` : ''}
+      ${imageCardHtml}
+      ${afterText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeHtml(afterText)}</div>` : ''}
+    `;
+  }
+
+  // 2. Tự động (auto) hoặc sau dòng mở đầu (after_first_line)
+  const lines = cleanText.split("\n").filter(l => l.trim().length > 0);
+  const isAfterFirst = viTriHinhAnh === "after_first_line" || viTriHinhAnh === "auto" || !viTriHinhAnh;
+  if (isAfterFirst && lines.length >= 2) {
+    const firstLine = lines[0];
+    const restLines = lines.slice(1).join("\n");
+    return `
+      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(firstLine)}</div>
+      ${imageCardHtml}
+      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeHtml(restLines)}</div>
+    `;
+  }
+
+  // 3. Mặc định ở cuối đề bài
+  return `
+    <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(cleanText)}</div>
+    ${imageCardHtml}
+  `;
+}
+
+
+/**
  * Mở modal phóng to hình ảnh minh họa cho học sinh (Lightbox)
  */
 window.openStudentImageModal = function(imgSrc, titleText = "Hình ảnh minh họa") {
@@ -1675,12 +1727,9 @@ function renderExamQuestions(questions, essayData) {
           </div>
           <span class="q-badge-type">Tự luận</span>
         </div>
-        <div class="exam-q-title">${item.noiDung || "Chưa có nội dung đề bài."}</div>
-        ${item.hinhAnh ? `
-          <div class="exam-q-image-wrap" style="margin: 0.75rem 0; text-align: center; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #cbd5e1;">
-            <img src="${item.hinhAnh}" alt="Hình minh họa câu ${essayId}" class="student-exam-image" style="max-width: 100%; max-height: 400px; border-radius: 6px; object-fit: contain; cursor: zoom-in; display: inline-block;" onclick="window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu ${essayId} (Tự luận)')" title="Bấm vào để xem ảnh lớn hơn">
-          </div>
-        ` : ''}
+        <div class="exam-q-title" style="white-space: normal !important; line-height: 1.55;">
+          ${renderEssayContentWithImage(item.noiDung, item.hinhAnh, item.viTriHinhAnh, essayId, { lightboxHandler: "window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu " + essayId + " (Tự luận)')" })}
+        </div>
         <div class="student-essay-textarea-wrap">
           <div class="student-essay-privacy-bar">
             <span class="essay-privacy-badge is-shielded" id="privacy_badge_${essayId}">
@@ -3747,12 +3796,7 @@ function openExamReviewModal() {
           </div>
           ${essayBadgeHtml}
         </div>
-        <div style="font-size: 0.95rem; font-weight: 600; color: #1e293b; margin-bottom: 0.75rem; line-height: 1.5; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(item.noiDung || "Chưa có đề bài.")}
-          ${item.hinhAnh ? `
-            <div style="margin: 0.65rem 0; text-align: center; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #cbd5e1;">
-              <img src="${item.hinhAnh}" alt="Hình minh họa câu ${essayId}" style="max-width: 100%; max-height: 380px; border-radius: 6px; object-fit: contain; cursor: zoom-in; display: inline-block;" onclick="window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu ${essayId} (Tự luận)')" title="Bấm vào để xem ảnh lớn hơn">
-            </div>
-          ` : ''}
+        <div style="line-height: 1.55; margin-bottom: 0.75rem;">${renderEssayContentWithImage(item.noiDung, item.hinhAnh, item.viTriHinhAnh, essayId, { lightboxHandler: "window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu " + essayId + " (Tự luận)')" })}</div>
         </div>
         <div style="font-size: 0.85rem; font-weight: 700; color: #475569; margin-bottom: 0.35rem;">✍️ Bài làm của bạn:</div>
         <div class="review-essay-student-ans">
