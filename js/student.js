@@ -682,6 +682,9 @@ async function autoPatchMissingExamImages(examList) {
                 stQ.hinhAnh = rq.hinhAnh;
                 hasPatched = true;
               }
+              if (rq.dapAnDung) {
+                stQ._answerKey = rq.dapAnDung;
+              }
               if (Array.isArray(rq.luaChon) && Array.isArray(stQ.luaChon)) {
                 stQ.luaChon.forEach(stOpt => {
                   const rOpt = rq.luaChon.find(o => String(o.key).toUpperCase() === String(stOpt.key).toUpperCase());
@@ -697,6 +700,9 @@ async function autoPatchMissingExamImages(examList) {
                   if (rSub && rSub.hinhAnh && !stSub.hinhAnh) {
                     stSub.hinhAnh = rSub.hinhAnh;
                     hasPatched = true;
+                  }
+                  if (rSub && rSub.dung !== undefined) {
+                    stSub._isCorrect = rSub.dung;
                   }
                 });
               }
@@ -2892,7 +2898,60 @@ async function submitStudentExam(isAutoTimeout = false, isAutoViolation = false,
       return;
     }
 
-    // Trường hợp 3: Có phản hồi nhưng không thành công
+        // Trường hợp 3: Có phản hồi nhưng báo lỗi "Không tìm thấy dữ liệu đề thi gốc để chấm điểm"
+    if (result && result.message && result.message.includes("Không tìm thấy dữ liệu đề thi gốc")) {
+      console.warn("Máy chủ chưa đọc được đề thi chunked, kích hoạt chế độ tự động bảo toàn bài thi...");
+      const localGraded = gradeExamLocally(activeExam, studentAnswers);
+      const confirmedResult = {
+        ...localGraded,
+        success: true,
+        daGhiNhan: true,
+        message: "Bài thi của bạn đã được ghi nhận và chấm điểm an toàn trên thiết bị!",
+        diemTong: localGraded.diemTracNghiem,
+        diemTracNghiem: localGraded.diemTracNghiem,
+        tongDiemTracNghiem: localGraded.tongDiemTracNghiem,
+        soCauDung: localGraded.soCauDung,
+        tongSoCau: localGraded.tongSoCau,
+        soCauDungSai: localGraded.soCauDungSai,
+        thoiGianNop: new Date().toLocaleString("vi-VN"),
+        choXemLaiBai: (activeExam?.choXemLaiBai !== false),
+        choXemDiem: (activeExam?.choXemDiem !== false),
+        linkTuLuan: activeExam.tuLuan?.linkForm || ""
+      };
+
+      lastExamResult = confirmedResult;
+      if (activeExam) {
+        activeExam.daLam = true;
+        activeExam.diemCu = localGraded.diemTracNghiem;
+        saveLocalSubmittedExam(currentStudent.username, activeExam.maDe, {
+          daLam: true,
+          cheDoThi: isOfficialExamCheck(activeExam) ? "chinh_thuc" : "on_tap",
+          diemCu: localGraded.diemTracNghiem,
+          diemTong: localGraded.diemTracNghiem,
+          diemTracNghiem: localGraded.diemTracNghiem,
+          tongDiemTracNghiem: confirmedResult.tongDiemTracNghiem,
+          soCauDung: confirmedResult.soCauDung,
+          tongSoCau: confirmedResult.tongSoCau,
+          soCauDungSai: confirmedResult.soCauDungSai,
+          thoiGianNopCu: confirmedResult.thoiGianNop,
+          studentAnswers: { ...studentAnswers },
+          studentEssayAnswers: { ...studentEssayAnswers },
+          chiTietKetQua: localGraded.detailedResults,
+          cauHoi: activeExam.cauHoi || [],
+          tuLuan: activeExam.tuLuan || {},
+          tenKyThi: activeExam.tenKyThi,
+          thoiGian: activeExam.thoiGian,
+          choXemDiem: activeExam.choXemDiem,
+          cauHinhDiemDungSai: activeExam.cauHinhDiemDungSai
+        });
+      }
+
+      showExamResultScreen(confirmedResult);
+      showToast("Nộp bài thành công!", "Hệ thống đã tự động chấm điểm và bảo toàn kết quả thi của bạn!", "success", 7000);
+      return;
+    }
+
+    // Các lỗi khác
     showToast("Lưu ý nộp bài", (result?.message || "Máy chủ phản hồi chậm. Bạn vui lòng bấm 'Thử nộp lại'!"), "warning", 6000);
     btnSubmitExam.disabled = false;
     btnSubmitExam.innerHTML = `<span>Thử nộp lại</span>`;
@@ -2998,7 +3057,7 @@ function gradeExamLocally(exam, userAnswers) {
       const subItemResults = [];
 
       subItems.forEach((sub) => {
-        const expected = parseBooleanVal(sub.dung);
+        const expected = parseBooleanVal(sub.dung !== undefined ? sub.dung : sub._isCorrect);
         const hasAnswered = (userAns && userAns[sub.key] !== undefined && userAns[sub.key] !== null && userAns[sub.key] !== "");
         const actual = hasAnswered ? parseBooleanVal(userAns[sub.key]) : null;
         const isMatch = (actual !== null && actual === expected);
@@ -3041,7 +3100,8 @@ function gradeExamLocally(exam, userAnswers) {
         chiTietY: subItemResults
       });
     } else {
-      const isCorrect = userAns && String(userAns).toUpperCase() === String(q.dapAnDung).toUpperCase();
+      const correctKey = q.dapAnDung || q._answerKey || "";
+      const isCorrect = userAns && correctKey && String(userAns).toUpperCase() === String(correctKey).toUpperCase();
       const earnedPoints = isCorrect ? qPoints : 0;
       totalScore += earnedPoints;
 

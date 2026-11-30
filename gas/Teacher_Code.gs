@@ -2429,6 +2429,8 @@ function handleSubmitExam(payload) {
   const thoiGianNop = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy HH:mm:ss");
 
   // 1. Tìm đề thi gốc để lấy đáp án chuẩn đối chiếu (Server-side verification)
+  ensureDeThiSheetColumns(sheetDeThi);
+  const cols = getDeThiColumnIndexes(sheetDeThi);
   const dataDe = sheetDeThi.getDataRange().getValues();
   let originalExamData = null;
   let usernameGV = "";
@@ -2436,22 +2438,58 @@ function handleSubmitExam(payload) {
   for (let i = 1; i < dataDe.length; i++) {
     if (String(dataDe[i][0]).trim() === maDe) {
       usernameGV = String(dataDe[i][2]).trim();
-      let rawJson = "";
-      for (let c = dataDe[i].length - 1; c >= 6; c--) {
-        const valStr = String(dataDe[i][c] || "").trim();
-        if (valStr.startsWith("{") && valStr.endsWith("}")) {
-          rawJson = dataDe[i][c];
-          break;
+      // Đọc toàn bộ chuỗi JSON hoàn chỉnh (tự động nối các cột chunk J, K, L... nếu vượt quá 45,000 ký tự)
+      let rawJson = readFullExamJson(dataDe[i], cols.jsonCol);
+      if (!rawJson) {
+        for (let c = dataDe[i].length - 1; c >= 6; c--) {
+          const valStr = String(dataDe[i][c] || "").trim();
+          if (valStr.startsWith("{") && valStr.endsWith("}")) {
+            rawJson = dataDe[i][c];
+            break;
+          }
         }
       }
       if (!rawJson) rawJson = dataDe[i][dataDe[i].length - 1];
       try {
         originalExamData = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
       } catch (e) {
+        Logger.log("Lỗi parse JSON đề thi gốc maDe=" + maDe + ": " + e.toString());
         originalExamData = null;
       }
       break;
     }
+  }
+
+  // Dự phòng nâng cao: Nếu chuỗi JSON bị chia nhiều cột khiến cols.jsonCol bị lệch
+  if (!originalExamData || !originalExamData.cauHoi) {
+    for (let i = 1; i < dataDe.length; i++) {
+      if (String(dataDe[i][0]).trim() === maDe) {
+        let merged = "";
+        let foundStart = false;
+        for (let c = 6; c < dataDe[i].length; c++) {
+          const sVal = String(dataDe[i][c] || "");
+          if (!foundStart && sVal.trim().startsWith("{")) {
+            foundStart = true;
+          }
+          if (foundStart) {
+            merged += sVal;
+          }
+        }
+        if (merged) {
+          try {
+            originalExamData = JSON.parse(merged);
+          } catch (eMerge) {
+            Logger.log("Lỗi parse merged JSON maDe=" + maDe + ": " + eMerge.toString());
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // Dự phòng: Nếu payload gửi kèm duLieuDeGoc từ client khi nộp bài
+  if ((!originalExamData || !originalExamData.cauHoi) && payload.duLieuDeGoc && payload.duLieuDeGoc.cauHoi) {
+    originalExamData = payload.duLieuDeGoc;
   }
 
   if (!originalExamData || !originalExamData.cauHoi) {
