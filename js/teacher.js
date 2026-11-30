@@ -3748,20 +3748,23 @@ function renderMcOptionsPreview(q, qIdx) {
   options.forEach(opt => {
     const isCorrect = String(opt.key).toUpperCase() === String(q.dapAnDung).toUpperCase();
     const hasImage = !!opt.hinhAnh;
+    const cleanNoiDung = (opt.noiDung || "").trim();
+
     html += `
-      <div class="q-opt-item ${isCorrect ? 'is-correct' : ''}" data-qidx="${qIdx}" data-optkey="${opt.key}" style="position: relative; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-        <input type="radio" name="correct_mc_${qIdx}" value="${opt.key}" ${isCorrect ? 'checked' : ''} class="q-opt-radio" data-qidx="${qIdx}" title="Chọn làm đáp án đúng" style="cursor: pointer; width: 16px; height: 16px;">
-        <strong style="color: ${isCorrect ? '#059669' : '#1e293b'}; font-size: 0.95rem;">${opt.key}.</strong>
-        <div class="q-opt-text" contenteditable="true" data-qidx="${qIdx}" data-optkey="${opt.key}" placeholder="Nhập nội dung (hoặc bấm Dán ảnh)..." style="white-space: pre-wrap !important; word-break: break-word; min-width: 40px; flex: 1; outline: none; padding: 2px 4px; border-radius: 4px; border: 1px dashed transparent;">${escapeHtml(opt.noiDung)}</div>
+      <div class="q-opt-item ${isCorrect ? 'is-correct' : ''}" data-qidx="${qIdx}" data-optkey="${opt.key}" style="position: relative; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+        <input type="radio" name="correct_mc_${qIdx}" value="${opt.key}" ${isCorrect ? 'checked' : ''} class="q-opt-radio" data-qidx="${qIdx}" title="Chọn làm đáp án đúng" style="cursor: pointer; width: 16px; height: 16px; margin: 0; flex-shrink: 0;">
+        <strong style="color: ${isCorrect ? '#059669' : '#1e293b'}; font-size: 0.95rem; white-space: nowrap; flex-shrink: 0;">${opt.key}.</strong>
         
         ${hasImage ? `
-          <div class="q-opt-img-box" style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); margin: 0 2px;">
-            <img src="${opt.hinhAnh}" alt="Ảnh phương án ${opt.key}" style="max-height: 42px; max-width: 120px; object-fit: contain; border-radius: 4px; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình ảnh phương án ${opt.key} (Câu ${qIdx + 1})')" title="Bấm vào để xem ảnh lớn hơn">
+          <div class="q-opt-img-box" style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); margin: 0 2px; flex-shrink: 0;">
+            <img src="${opt.hinhAnh}" alt="Ảnh phương án ${opt.key}" style="max-height: 44px; max-width: 130px; object-fit: contain; border-radius: 4px; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình ảnh phương án ${opt.key} (Câu ${qIdx + 1})')" title="Bấm vào để xem ảnh lớn hơn">
             <button type="button" class="btn-remove-opt-img" data-qidx="${qIdx}" data-optkey="${opt.key}" style="border: none; background: #fee2e2; color: #dc2626; border-radius: 3px; font-size: 0.72rem; font-weight: 700; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;" title="Xóa ảnh phương án ${opt.key}">✕</button>
           </div>
         ` : ''}
 
-        <div class="q-opt-actions" style="margin-left: auto; display: inline-flex; align-items: center; gap: 3px;">
+        <div class="q-opt-text" contenteditable="true" data-qidx="${qIdx}" data-optkey="${opt.key}" placeholder="${hasImage ? 'Thêm chữ (nếu có)...' : 'Nhập nội dung (hoặc bấm Dán ảnh)...'}" style="white-space: pre-wrap !important; word-break: break-word; min-width: 30px; flex: 1; outline: none; padding: 2px 4px; border-radius: 4px; border: 1px dashed transparent;">${escapeHtml(cleanNoiDung)}</div>
+
+        <div class="q-opt-actions" style="margin-left: auto; display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0;">
           <button type="button" class="btn-opt-paste-img" data-qidx="${qIdx}" data-optkey="${opt.key}" style="background: #ecfdf5; border: 1px solid #10b981; color: #047857; font-size: 0.7rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px;" title="Dán ảnh từ bộ nhớ tạm Clipboard (Ctrl+V) vào phương án ${opt.key}">
             📋 Dán
           </button>
@@ -5224,17 +5227,18 @@ function previewExamModal(maDe) {
           </div>
           <div style="font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.55; margin-bottom: 0.85rem; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(q.noiDung))}</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.65rem;">
-                        ${(q.luaChon || []).map(opt => {
+                                    ${(q.luaChon || []).map(opt => {
               const isCorrect = String(opt.key).toUpperCase() === String(q.dapAnDung).toUpperCase();
+              const cleanNoiDung = (opt.noiDung || "").trim();
               return `
                 <div style="padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.95rem; line-height: 1.45; display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; ${isCorrect ? 'background: #ecfdf5; border: 2px solid #059669; color: #065f46; font-weight: 700;' : 'background: #f8fafc; border: 1.5px solid #cbd5e1; color: #0f172a; font-weight: 600;'}">
                   <strong style="color: ${isCorrect ? '#059669' : '#1d4ed8'}; font-size: 1rem;">${opt.key}.</strong> 
-                  ${opt.noiDung ? `<span style="flex: 1; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(opt.noiDung))}</span>` : ''}
                   ${opt.hinhAnh ? `
-                    <div style="display: inline-flex; align-items: center; margin: 0 4px;">
-                      <img src="${opt.hinhAnh}" alt="Ảnh phương án ${opt.key}" style="max-height: 44px; max-width: 120px; object-fit: contain; border-radius: 4px; border: 1px solid #cbd5e1; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình ảnh phương án ${opt.key}')" title="Bấm vào để xem ảnh lớn hơn">
+                    <div style="display: inline-flex; align-items: center; margin: 0 2px;">
+                      <img src="${opt.hinhAnh}" alt="Ảnh phương án ${opt.key}" style="max-height: 44px; max-width: 120px; object-fit: contain; border-radius: 4px; border: 1px solid #cbd5e1; background: #ffffff; padding: 2px; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình ảnh phương án ${opt.key}')" title="Bấm vào để xem ảnh lớn hơn">
                     </div>
                   ` : ''}
+                  ${cleanNoiDung ? `<span style="flex: 1; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(cleanNoiDung))}</span>` : ''}
                   ${isCorrect ? '<span style="margin-left: auto; background: #059669; color: #ffffff; font-size: 0.72rem; font-weight: 800; padding: 0.15rem 0.5rem; border-radius: 4px; white-space: nowrap;">★ ĐÁP ÁN ĐÚNG</span>' : ''}
                 </div>
               `;
