@@ -3257,51 +3257,61 @@ async function pasteImageFromClipboard(eqIdx) {
  * 3. Ở cuối đề bài (bottom): Đặt ảnh ở cuối văn bản câu hỏi.
  */
 function renderEssayContentWithImage(noiDung, hinhAnh, viTriHinhAnh = "auto", qId = 1, options = {}) {
-  const cleanText = restoreMultilineFormatting(noiDung || "");
-  const clickHandler = options.lightboxHandler || "window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu " + qId + " (Tự luận)')";
+  try {
+    const cleanText = typeof restoreMultilineFormatting === "function" 
+      ? restoreMultilineFormatting(noiDung || "") 
+      : String(noiDung || "").trim();
+    const clickHandler = options.lightboxHandler || "window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình minh họa Câu " + qId + " (Tự luận)')";
+    const escapeFn = typeof escapeHtml === "function" ? escapeHtml : (s => s);
 
-  if (!hinhAnh) {
-    return `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55;">${escapeHtml(cleanText)}</div>`;
-  }
+    if (!hinhAnh) {
+      return `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55;">${escapeFn(cleanText)}</div>`;
+    }
 
-  const imageCardHtml = `
-    <div class="essay-inline-image-box" style="text-align: center; margin: 0.65rem 0; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #e2e8f0;">
-      <img src="${hinhAnh}" alt="Hình minh họa câu ${qId}" style="max-height: 380px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="${clickHandler}" title="Bấm vào để xem ảnh lớn hơn">
-    </div>
-  `;
-
-  // 1. Tag [HÌNH_ẢNH] / [ANH] / [HINH_ANH] / {{HINH_ANH}}
-  const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i;
-  if (tagRegex.test(cleanText)) {
-    const parts = cleanText.split(tagRegex);
-    const beforeText = (parts[0] || "").trim();
-    const afterText = (parts.slice(1).join("\n") || "").trim();
-
-    return `
-      ${beforeText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(beforeText)}</div>` : ''}
-      ${imageCardHtml}
-      ${afterText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeHtml(afterText)}</div>` : ''}
+    const imageCardHtml = `
+      <div class="essay-inline-image-box" style="text-align: center; margin: 0.65rem 0; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #e2e8f0;">
+        <img src="${hinhAnh}" alt="Hình minh họa câu ${qId}" style="max-height: 380px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="${clickHandler}" title="Bấm vào để xem ảnh lớn hơn">
+      </div>
     `;
-  }
 
-  // 2. Chế độ sau dòng mở đầu (after_first_line hoặc auto)
-  const lines = cleanText.split("\n").filter(l => l.trim().length > 0);
-  const isAfterFirst = viTriHinhAnh === "after_first_line" || viTriHinhAnh === "auto" || !viTriHinhAnh;
-  if (isAfterFirst && lines.length >= 2) {
-    const firstLine = lines[0];
-    const restLines = lines.slice(1).join("\n");
+    // 1. Tag [HÌNH_ẢNH] / [ANH] / [HINH_ANH] / {{HINH_ANH}}
+    const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i;
+    if (tagRegex.test(cleanText)) {
+      const parts = cleanText.split(tagRegex);
+      const beforeText = (parts[0] || "").trim();
+      const afterText = (parts.slice(1).join("\n") || "").trim();
+
+      return `
+        ${beforeText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(beforeText)}</div>` : ''}
+        ${imageCardHtml}
+        ${afterText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeFn(afterText)}</div>` : ''}
+      `;
+    }
+
+    // 2. Chế độ sau dòng mở đầu (after_first_line hoặc auto)
+    const lines = cleanText.split("\n").filter(l => l.trim().length > 0);
+    const isAfterFirst = viTriHinhAnh === "after_first_line" || viTriHinhAnh === "auto" || !viTriHinhAnh;
+    if (isAfterFirst && lines.length >= 2) {
+      const firstLine = lines[0];
+      const restLines = lines.slice(1).join("\n");
+      return `
+        <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(firstLine)}</div>
+        ${imageCardHtml}
+        <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeFn(restLines)}</div>
+      `;
+    }
+
+    // 3. Mặc định ở cuối đề bài
     return `
-      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(firstLine)}</div>
+      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(cleanText)}</div>
       ${imageCardHtml}
-      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeHtml(restLines)}</div>
     `;
+  } catch (err) {
+    console.error("Lỗi render nội dung câu tự luận:", err);
+    const escapeFn = typeof escapeHtml === "function" ? escapeHtml : (s => s);
+    return `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55;">${escapeFn(noiDung || '')}</div>` +
+      (hinhAnh ? `<div style="text-align: center; margin: 0.65rem 0;"><img src="${hinhAnh}" style="max-height: 380px; max-width: 100%;"></div>` : '');
   }
-
-  // 3. Mặc định ở cuối đề bài
-  return `
-    <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(cleanText)}</div>
-    ${imageCardHtml}
-  `;
 }
 
 async function handleAttachEssayImage(file, idx) {

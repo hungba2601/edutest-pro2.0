@@ -1,53 +1,92 @@
 
 /**
+ * Phục hồi định dạng nhiều dòng, thụt lề, xuống dòng cho câu hỏi tự luận
+ */
+function restoreMultilineFormatting(str) {
+  if (!str) return "";
+  let s = String(str);
+
+  // Chuẩn hóa \r\n thành \n
+  s = s.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+  // Tách a. b. c. d. hoặc a) b) c) d) sau dấu chấm / dấu câu / dấu ngoặc nếu chưa có xuống dòng
+  s = s.replace(/([.?!;:]|\))[ \t\u00A0]+([a-dA-D][\.\)])[ \t\u00A0]+/g, "$1\n$2 ");
+
+  // Tách gạch đầu dòng - hoặc – hoặc — sau dấu chấm / dấu câu nếu chưa có xuống dòng
+  s = s.replace(/([.?!;:]|\))[ \t\u00A0]+([-–—])[ \t\u00A0]+/g, "$1\n$2 ");
+
+  // Tách dấu + hoặc * hoặc ý 1, ý 2 sau dấu câu nếu chưa có xuống dòng
+  s = s.replace(/([.?!;:]|\))[ \t\u00A0]+([+*])[ \t\u00A0]+/g, "$1\n$2 ");
+  s = s.replace(/([.?!;:]|\))[ \t\u00A0]+((?:Ý|ý)\s*\d+[\.:])[ \t\u00A0]*/g, "$1\n$2 ");
+
+  // Xóa khoảng trắng thụt lề ở đầu mỗi dòng để các dòng luôn thẳng hàng sát lề trái
+  s = s.split('\n').map(line => line.trimStart()).join('\n');
+
+  // Rút gọn các dòng trống liên tiếp thành tối đa 1 dòng trống
+  s = s.replace(/\n{3,}/g, "\n\n");
+
+  return s.trim();
+}
+
+/**
  * Render nội dung câu hỏi tự luận kèm hình ảnh minh họa đúng vị trí mong muốn cho Học Sinh
  */
 function renderEssayContentWithImage(noiDung, hinhAnh, viTriHinhAnh = "auto", qId = 1, options = {}) {
-  const cleanText = restoreMultilineFormatting(noiDung || "");
-  const clickHandler = options.lightboxHandler || "window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu " + qId + " (Tự luận)')";
+  try {
+    const cleanText = typeof restoreMultilineFormatting === "function" 
+      ? restoreMultilineFormatting(noiDung || "") 
+      : String(noiDung || "").trim();
+    const clickHandler = options.lightboxHandler || "window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu " + qId + " (Tự luận)')";
+    const escapeFn = typeof escapeHtml === "function" ? escapeHtml : (s => s);
 
-  if (!hinhAnh) {
-    return `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55;">${escapeHtml(cleanText)}</div>`;
-  }
+    if (!hinhAnh) {
+      return `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55;">${escapeFn(cleanText)}</div>`;
+    }
 
-  const imageCardHtml = `
-    <div class="essay-inline-image-box" style="text-align: center; margin: 0.65rem 0; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #e2e8f0;">
-      <img src="${hinhAnh}" alt="Hình minh họa câu ${qId}" style="max-height: 380px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="${clickHandler}" title="Bấm vào để xem ảnh lớn hơn">
-    </div>
-  `;
-
-  // 1. Thẻ [HÌNH_ẢNH] / [ANH] / [HINH_ANH] / {{HINH_ANH}}
-  const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i;
-  if (tagRegex.test(cleanText)) {
-    const parts = cleanText.split(tagRegex);
-    const beforeText = (parts[0] || "").trim();
-    const afterText = (parts.slice(1).join("\n") || "").trim();
-
-    return `
-      ${beforeText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(beforeText)}</div>` : ''}
-      ${imageCardHtml}
-      ${afterText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeHtml(afterText)}</div>` : ''}
+    const imageCardHtml = `
+      <div class="essay-inline-image-box" style="text-align: center; margin: 0.65rem 0; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #e2e8f0;">
+        <img src="${hinhAnh}" alt="Hình minh họa câu ${qId}" style="max-height: 380px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="${clickHandler}" title="Bấm vào để xem ảnh lớn hơn">
+      </div>
     `;
-  }
 
-  // 2. Tự động (auto) hoặc sau dòng mở đầu (after_first_line)
-  const lines = cleanText.split("\n").filter(l => l.trim().length > 0);
-  const isAfterFirst = viTriHinhAnh === "after_first_line" || viTriHinhAnh === "auto" || !viTriHinhAnh;
-  if (isAfterFirst && lines.length >= 2) {
-    const firstLine = lines[0];
-    const restLines = lines.slice(1).join("\n");
+    // 1. Thẻ [HÌNH_ẢNH] / [ANH] / [HINH_ANH] / {{HINH_ANH}}
+    const tagRegex = /\[(?:HÌNH_ẢNH|HINH_ANH|ANH|ảnh|Ảnh|image)\]|\{\{(?:HÌNH_ẢNH|HINH_ANH|ANH|image)\}\}/i;
+    if (tagRegex.test(cleanText)) {
+      const parts = cleanText.split(tagRegex);
+      const beforeText = (parts[0] || "").trim();
+      const afterText = (parts.slice(1).join("\n") || "").trim();
+
+      return `
+        ${beforeText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(beforeText)}</div>` : ''}
+        ${imageCardHtml}
+        ${afterText ? `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeFn(afterText)}</div>` : ''}
+      `;
+    }
+
+    // 2. Tự động (auto) hoặc sau dòng mở đầu (after_first_line)
+    const lines = cleanText.split("\n").filter(l => l.trim().length > 0);
+    const isAfterFirst = viTriHinhAnh === "after_first_line" || viTriHinhAnh === "auto" || !viTriHinhAnh;
+    if (isAfterFirst && lines.length >= 2) {
+      const firstLine = lines[0];
+      const restLines = lines.slice(1).join("\n");
+      return `
+        <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(firstLine)}</div>
+        ${imageCardHtml}
+        <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeFn(restLines)}</div>
+      `;
+    }
+
+    // 3. Mặc định ở cuối đề bài
     return `
-      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(firstLine)}</div>
+      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeFn(cleanText)}</div>
       ${imageCardHtml}
-      <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-top: 0.35rem;">${escapeHtml(restLines)}</div>
     `;
+  } catch (err) {
+    console.error("Lỗi render nội dung câu tự luận:", err);
+    const escapeFn = typeof escapeHtml === "function" ? escapeHtml : (s => s);
+    return `<div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55;">${escapeFn(noiDung || '')}</div>` +
+      (hinhAnh ? `<div style="text-align: center; margin: 0.65rem 0;"><img src="${hinhAnh}" style="max-height: 380px; max-width: 100%;"></div>` : '');
   }
-
-  // 3. Mặc định ở cuối đề bài
-  return `
-    <div style="white-space: pre-wrap !important; word-break: break-word; font-weight: 600; line-height: 1.55; margin-bottom: 0.35rem;">${escapeHtml(cleanText)}</div>
-    ${imageCardHtml}
-  `;
 }
 
 
