@@ -3651,11 +3651,29 @@ function renderMcOptionsPreview(q, qIdx) {
   let html = `<div class="q-options-list">`;
   options.forEach(opt => {
     const isCorrect = String(opt.key).toUpperCase() === String(q.dapAnDung).toUpperCase();
+    const hasImage = !!opt.hinhAnh;
     html += `
-      <div class="q-opt-item ${isCorrect ? 'is-correct' : ''}">
-        <input type="radio" name="correct_mc_${qIdx}" value="${opt.key}" ${isCorrect ? 'checked' : ''} class="q-opt-radio" data-qidx="${qIdx}">
-        <strong>${opt.key}.</strong>
-        <div class="q-opt-text" contenteditable="true" data-qidx="${qIdx}" data-optkey="${opt.key}" style="white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(opt.noiDung)}</div>
+      <div class="q-opt-item ${isCorrect ? 'is-correct' : ''}" data-qidx="${qIdx}" data-optkey="${opt.key}" style="position: relative; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+        <input type="radio" name="correct_mc_${qIdx}" value="${opt.key}" ${isCorrect ? 'checked' : ''} class="q-opt-radio" data-qidx="${qIdx}" title="Chọn làm đáp án đúng" style="cursor: pointer; width: 16px; height: 16px;">
+        <strong style="color: ${isCorrect ? '#059669' : '#1e293b'}; font-size: 0.95rem;">${opt.key}.</strong>
+        <div class="q-opt-text" contenteditable="true" data-qidx="${qIdx}" data-optkey="${opt.key}" placeholder="Nhập nội dung (hoặc bấm Dán ảnh)..." style="white-space: pre-wrap !important; word-break: break-word; min-width: 40px; flex: 1; outline: none; padding: 2px 4px; border-radius: 4px; border: 1px dashed transparent;">${escapeHtml(opt.noiDung)}</div>
+        
+        ${hasImage ? `
+          <div class="q-opt-img-box" style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 5px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); margin: 0 2px;">
+            <img src="${opt.hinhAnh}" alt="Ảnh phương án ${opt.key}" style="max-height: 42px; max-width: 120px; object-fit: contain; border-radius: 4px; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình ảnh phương án ${opt.key} (Câu ${qIdx + 1})')" title="Bấm vào để xem ảnh lớn hơn">
+            <button type="button" class="btn-remove-opt-img" data-qidx="${qIdx}" data-optkey="${opt.key}" style="border: none; background: #fee2e2; color: #dc2626; border-radius: 3px; font-size: 0.72rem; font-weight: 700; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;" title="Xóa ảnh phương án ${opt.key}">✕</button>
+          </div>
+        ` : ''}
+
+        <div class="q-opt-actions" style="margin-left: auto; display: inline-flex; align-items: center; gap: 3px;">
+          <button type="button" class="btn-opt-paste-img" data-qidx="${qIdx}" data-optkey="${opt.key}" style="background: #ecfdf5; border: 1px solid #10b981; color: #047857; font-size: 0.7rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px;" title="Dán ảnh từ bộ nhớ tạm Clipboard (Ctrl+V) vào phương án ${opt.key}">
+            📋 Dán
+          </button>
+          <button type="button" class="btn-opt-browse-img" data-qidx="${qIdx}" data-optkey="${opt.key}" style="background: #ffffff; border: 1px solid #cbd5e1; color: #0284c7; font-size: 0.7rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 2px;" title="Chọn file ảnh nhỏ từ máy tính cho phương án ${opt.key}">
+            📁 Ảnh
+          </button>
+          <input type="file" class="opt-img-file-input" data-qidx="${qIdx}" data-optkey="${opt.key}" accept="image/*" style="display: none;">
+        </div>
       </div>
     `;
   });
@@ -4002,7 +4020,89 @@ function attachPreviewEvents() {
     });
   });
 
-  // 3. Sửa nội dung các lựa chọn A/B/C/D
+    // 3.a Lắng nghe nút Dán ảnh cho phương án trắc nghiệm
+  document.querySelectorAll(".btn-opt-paste-img").forEach(btn => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const qIdx = parseInt(btn.dataset.qidx);
+      const optKey = btn.dataset.optkey;
+      await pasteImageForMcOption(qIdx, optKey);
+    });
+  });
+
+  // 3.b Lắng nghe nút Chọn file ảnh cho phương án trắc nghiệm
+  document.querySelectorAll(".btn-opt-browse-img").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const qIdx = btn.dataset.qidx;
+      const optKey = btn.dataset.optkey;
+      const fileInp = document.querySelector(`.opt-img-file-input[data-qidx="${qIdx}"][data-optkey="${optKey}"]`);
+      if (fileInp) fileInp.click();
+    });
+  });
+
+  // 3.c Lắng nghe chọn file ảnh từ máy tính
+  document.querySelectorAll(".opt-img-file-input").forEach(inp => {
+    inp.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        const qIdx = parseInt(inp.dataset.qidx);
+        const optKey = inp.dataset.optkey;
+        await handleAttachMcOptionImage(file, qIdx, optKey);
+      }
+    });
+  });
+
+  // 3.d Lắng nghe nút Xóa ảnh của phương án trắc nghiệm
+  document.querySelectorAll(".btn-remove-opt-img").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const qIdx = parseInt(btn.dataset.qidx);
+      const optKey = btn.dataset.optkey;
+      const q = parsedQuestions ? parsedQuestions[qIdx] : null;
+      if (q && q.luaChon) {
+        const opt = q.luaChon.find(o => String(o.key).toUpperCase() === String(optKey).toUpperCase());
+        if (opt) {
+          delete opt.hinhAnh;
+          renderQuestionsPreview(parsedQuestions);
+          showToast("Đã xóa ảnh", "Đã xóa ảnh của phương án " + optKey + " (Câu " + (qIdx + 1) + ").", "info", 2000);
+        }
+      }
+    });
+  });
+
+  // 3.e Lắng nghe sự kiện paste trên ô nội dung phương án
+  document.querySelectorAll(".q-opt-text").forEach(el => {
+    el.addEventListener("paste", async (e) => {
+      const cd = e.clipboardData || window.clipboardData;
+      if (!cd) return;
+      let imgFile = null;
+      if (cd.items) {
+        for (let i = 0; i < cd.items.length; i++) {
+          if (cd.items[i].type && cd.items[i].type.startsWith("image/")) {
+            imgFile = cd.items[i].getAsFile();
+            break;
+          }
+        }
+      }
+      if (!imgFile && cd.files && cd.files.length > 0) {
+        for (let i = 0; i < cd.files.length; i++) {
+          if (cd.files[i].type && cd.files[i].type.startsWith("image/")) {
+            imgFile = cd.files[i];
+            break;
+          }
+        }
+      }
+      if (imgFile) {
+        e.preventDefault();
+        const qIdx = parseInt(el.dataset.qidx);
+        const optKey = el.dataset.optkey;
+        await handleAttachMcOptionImage(imgFile, qIdx, optKey);
+      }
+    });
+  });
+
+// 3. Sửa nội dung các lựa chọn A/B/C/D
   document.querySelectorAll(".q-opt-text").forEach(el => {
     el.addEventListener("input", (e) => {
       const qIdx = parseInt(e.target.dataset.qidx);
@@ -5028,12 +5128,17 @@ function previewExamModal(maDe) {
           </div>
           <div style="font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.55; margin-bottom: 0.85rem; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(q.noiDung))}</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.65rem;">
-            ${(q.luaChon || []).map(opt => {
+                        ${(q.luaChon || []).map(opt => {
               const isCorrect = String(opt.key).toUpperCase() === String(q.dapAnDung).toUpperCase();
               return `
-                <div style="padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.95rem; line-height: 1.45; display: flex; align-items: flex-start; gap: 0.65rem; ${isCorrect ? 'background: #ecfdf5; border: 2px solid #059669; color: #065f46; font-weight: 700;' : 'background: #f8fafc; border: 1.5px solid #cbd5e1; color: #0f172a; font-weight: 600;'}">
+                <div style="padding: 0.75rem 1rem; border-radius: 8px; font-size: 0.95rem; line-height: 1.45; display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; ${isCorrect ? 'background: #ecfdf5; border: 2px solid #059669; color: #065f46; font-weight: 700;' : 'background: #f8fafc; border: 1.5px solid #cbd5e1; color: #0f172a; font-weight: 600;'}">
                   <strong style="color: ${isCorrect ? '#059669' : '#1d4ed8'}; font-size: 1rem;">${opt.key}.</strong> 
-                  <span style="flex: 1; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(opt.noiDung))}</span>
+                  ${opt.noiDung ? `<span style="flex: 1; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(opt.noiDung))}</span>` : ''}
+                  ${opt.hinhAnh ? `
+                    <div style="display: inline-flex; align-items: center; margin: 0 4px;">
+                      <img src="${opt.hinhAnh}" alt="Ảnh phương án ${opt.key}" style="max-height: 44px; max-width: 120px; object-fit: contain; border-radius: 4px; border: 1px solid #cbd5e1; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình ảnh phương án ${opt.key}')" title="Bấm vào để xem ảnh lớn hơn">
+                    </div>
+                  ` : ''}
                   ${isCorrect ? '<span style="margin-left: auto; background: #059669; color: #ffffff; font-size: 0.72rem; font-weight: 800; padding: 0.15rem 0.5rem; border-radius: 4px; white-space: nowrap;">★ ĐÁP ÁN ĐÚNG</span>' : ''}
                 </div>
               `;
@@ -15630,9 +15735,23 @@ window.addEventListener("paste", async (e) => {
 
   if (!imageFile) return;
 
-  // Xác định câu tự luận mục tiêu
-  let targetIdx = -1;
+  // 1. Kiểm tra nếu đang focus vào một phương án trắc nghiệm
   const activeEl = document.activeElement;
+  if (activeEl) {
+    const optEl = activeEl.closest(".q-opt-item, .q-opt-text");
+    if (optEl) {
+      const qIdx = parseInt(optEl.dataset.qidx || optEl.querySelector(".q-opt-text")?.dataset.qidx);
+      const optKey = optEl.dataset.optkey || optEl.querySelector(".q-opt-text")?.dataset.optkey;
+      if (!isNaN(qIdx) && optKey) {
+        e.preventDefault();
+        await handleAttachMcOptionImage(imageFile, qIdx, optKey);
+        return;
+      }
+    }
+  }
+
+  // 2. Xác định câu tự luận mục tiêu
+  let targetIdx = -1;
   if (activeEl) {
     if (activeEl.dataset && activeEl.dataset.index !== undefined) {
       targetIdx = parseInt(activeEl.dataset.index);

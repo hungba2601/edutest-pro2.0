@@ -1815,11 +1815,18 @@ function renderStudentMcCard(q, qId) {
   const options = q.luaChon || [];
   let html = `<div class="student-options-group">`;
   options.forEach(opt => {
+    const hasImg = !!opt.hinhAnh;
+    const imgHtml = hasImg ? `
+      <div class="student-opt-img-wrap" style="display: inline-flex; align-items: center; margin: 2px 0 2px 6px; vertical-align: middle;">
+        <img src="${opt.hinhAnh}" alt="Ảnh phương án ${opt.key}" class="student-opt-thumb" style="max-height: 48px; max-width: 140px; object-fit: contain; border-radius: 4px; border: 1.5px solid #cbd5e1; background: #ffffff; padding: 2px; cursor: zoom-in;" onclick="event.stopPropagation(); window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình phương án ${opt.key} (Câu ${qId})')" title="Bấm vào để xem ảnh lớn hơn">
+      </div>
+    ` : '';
     html += `
       <label class="student-option-label" data-qid="${qId}">
         <input type="radio" name="ans_mc_${qId}" value="${opt.key}">
         <span class="opt-key-circle">${opt.key}</span>
-        <span>${opt.noiDung}</span>
+        ${opt.noiDung ? `<span class="student-opt-text">${escapeHtml(opt.noiDung)}</span>` : ''}
+        ${imgHtml}
       </label>
     `;
   });
@@ -3996,11 +4003,16 @@ function renderReviewQuestionCard(q, detailedList, container) {
 
       qBodyHtml += `
         <div class="${itemClass}">
-          <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
             <span style="font-weight: 800; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.06); font-size: 0.85rem;">
               ${opt.key}
             </span>
-            <span>${opt.noiDung}</span>
+            ${opt.noiDung ? `<span>${escapeHtml(opt.noiDung)}</span>` : ''}
+            ${opt.hinhAnh ? `
+              <div style="display: inline-flex; align-items: center; margin-left: 4px;">
+                <img src="${opt.hinhAnh}" alt="Ảnh phương án ${opt.key}" style="max-height: 48px; max-width: 140px; object-fit: contain; border-radius: 4px; border: 1.5px solid #cbd5e1; background: #ffffff; padding: 2px; cursor: zoom-in;" onclick="event.stopPropagation(); window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình phương án ${opt.key} (Câu ${qId})')" title="Bấm vào để xem ảnh lớn hơn">
+              </div>
+            ` : ''}
           </div>
           <div>${markLabel}</div>
         </div>
