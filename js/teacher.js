@@ -6350,9 +6350,13 @@ async function loadTeacherExams(isManualRefresh = false) {
   }
 
   let loadedFromServer = null;
+  const mergedExamsMap = new Map();
   const usernameVariants = getTeacherUsernameVariants();
 
   for (const uGV of usernameVariants) {
+    let variantExams = null;
+    let variantServerVersion = "";
+
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6500); // 6.5s timeout
@@ -6372,12 +6376,8 @@ async function loadTeacherExams(isManualRefresh = false) {
       if (rawText && !rawText.trim().startsWith("<")) {
         const data = JSON.parse(rawText);
         if (data && Array.isArray(data.exams)) {
-          if (data.exams.length > 0) {
-            loadedFromServer = data.exams;
-            break; // Đã tìm thấy đề thi với biến thể này
-          } else if (loadedFromServer === null) {
-            loadedFromServer = [];
-          }
+          variantExams = data.exams;
+          if (data.version) variantServerVersion = String(data.version).trim();
         }
       }
     } catch (postErr) {
@@ -6385,7 +6385,7 @@ async function loadTeacherExams(isManualRefresh = false) {
     }
 
     // Fallback GET cho biến thể này nếu POST chưa ra đề
-    if (!loadedFromServer || loadedFromServer.length === 0) {
+    if (!variantExams || variantExams.length === 0) {
       try {
         const getUrl = `${targetServerUrl}?action=getTeacherExams&usernameGV=${encodeURIComponent(uGV)}&_t=${Date.now()}`;
         const getRes = await fetch(getUrl);
@@ -6393,18 +6393,33 @@ async function loadTeacherExams(isManualRefresh = false) {
         if (getText && !getText.trim().startsWith("<")) {
           const data = JSON.parse(getText);
           if (data && Array.isArray(data.exams)) {
-            if (data.exams.length > 0) {
-              loadedFromServer = data.exams;
-              break;
-            } else if (loadedFromServer === null) {
-              loadedFromServer = [];
-            }
+            variantExams = data.exams;
+            if (data.version) variantServerVersion = String(data.version).trim();
           }
         }
       } catch (getErr) {
         console.warn(`Lỗi đồng bộ ngầm GET (${uGV}):`, getErr.message);
       }
     }
+
+    if (Array.isArray(variantExams)) {
+      if (loadedFromServer === null) loadedFromServer = [];
+      variantExams.forEach(ex => {
+        const key = ex && ex.maDe ? String(ex.maDe).trim() : JSON.stringify(ex);
+        if (key && !mergedExamsMap.has(key)) {
+          mergedExamsMap.set(key, ex);
+        }
+      });
+
+      // Từ bản Teacher_Code.gs v3.0 trở đi, Sheet cá nhân luôn trả về toàn bộ đề thi trong DATA_DETHI trong 1 lần gọi
+      if (variantServerVersion && compareBackendVersions(formatBackendVersion(variantServerVersion, "2.0"), "3.0") >= 0) {
+        break;
+      }
+    }
+  }
+
+  if (mergedExamsMap.size > 0) {
+    loadedFromServer = Array.from(mergedExamsMap.values());
   }
 
   // Tắt animation xoay nút Tải lại
@@ -12401,6 +12416,10 @@ function initCentralHubModal() {
       hubStatusMessageBox.style.background = "#f0fdf4";
       hubStatusMessageBox.style.border = "1.5px solid #86efac";
       hubStatusMessageBox.style.color = "#15803d";
+    } else if (type === "warning") {
+      hubStatusMessageBox.style.background = "#fff7ed";
+      hubStatusMessageBox.style.border = "1.5px solid #fdba74";
+      hubStatusMessageBox.style.color = "#9a3412";
     } else if (type === "error") {
       hubStatusMessageBox.style.background = "#fef2f2";
       hubStatusMessageBox.style.border = "1.5px solid #fecaca";
@@ -12546,7 +12565,9 @@ function initCentralHubModal() {
 
       // Nếu chưa có từ fetch, dùng biến nhúng từ gas_code_content.js
       if (!codeContent) {
-        if (typeof window.TEACHER_GAS_CODE === "string" && window.TEACHER_GAS_CODE.length > 100) {
+        if (typeof window.RAW_TEACHER_GAS_CODE === "string" && window.RAW_TEACHER_GAS_CODE.length > 100) {
+          codeContent = window.RAW_TEACHER_GAS_CODE;
+        } else if (typeof window.TEACHER_GAS_CODE === "string" && window.TEACHER_GAS_CODE.length > 100) {
           codeContent = window.TEACHER_GAS_CODE;
         } else if (window.TEACHER_GAS_CODE && typeof window.TEACHER_GAS_CODE === "object" && window.TEACHER_GAS_CODE.value) {
           codeContent = window.TEACHER_GAS_CODE.value;
@@ -12582,10 +12603,14 @@ function initCentralHubModal() {
 
         // Đổi trạng thái nút thành công
         if (btnCopyTeacherGasCodeText) btnCopyTeacherGasCodeText.textContent = `✅ Đã Copy${verStr}!`;
-        btnCopyTeacherGasCode.style.background = "linear-gradient(135deg, #059669, #047857)";
+        btnCopyTeacherGasCode.style.setProperty("background-color", "#047857", "important");
+        btnCopyTeacherGasCode.style.setProperty("background-image", "linear-gradient(135deg, #059669, #047857)", "important");
+        btnCopyTeacherGasCode.style.setProperty("color", "#ffffff", "important");
         setTimeout(() => {
           if (btnCopyTeacherGasCodeText) btnCopyTeacherGasCodeText.textContent = "Sao Chép Mã Code (.gs)";
-          btnCopyTeacherGasCode.style.background = "";
+          btnCopyTeacherGasCode.style.setProperty("background-color", "#15803d", "important");
+          btnCopyTeacherGasCode.style.setProperty("background-image", "linear-gradient(135deg, #16a34a, #15803d)", "important");
+          btnCopyTeacherGasCode.style.setProperty("color", "#ffffff", "important");
         }, 3000);
 
         showToast(
@@ -12642,6 +12667,7 @@ function initCentralHubModal() {
       try {
         // Kiểm tra ping tới Sheet riêng của GV & kiểm đếm học sinh
         let studentCountNotice = "";
+        let serverPermissionError = "";
         try {
           const respPing = await fetch(`${testServerUrl}?action=getStudentsForTeacher&usernameGV=${encodeURIComponent(currentTeacher?.username || "")}&_t=${Date.now()}`, { method: "GET" });
           if (respPing.ok) {
@@ -12650,15 +12676,26 @@ function initCentralHubModal() {
               const pingJson = JSON.parse(rawPingText);
               if (pingJson && pingJson.success && Array.isArray(pingJson.students)) {
                 studentCountNotice = ` (Phát hiện <strong>${pingJson.students.length} học sinh</strong> trong Sheet riêng)`;
+              } else if (pingJson && pingJson.success === false && pingJson.message) {
+                serverPermissionError = pingJson.message;
               }
+            } else {
+              throw new Error("Google Apps Script trả về trang đăng nhập/lỗi HTML. Khi triển khai (Deploy) bắt buộc chọn 'Ai có quyền truy cập: Bất kỳ ai (Anyone)'.");
             }
           }
         } catch (pingErr) {
+          if (pingErr && pingErr.message && pingErr.message.includes("Bất kỳ ai")) {
+            throw pingErr;
+          }
           console.warn("Ping đếm học sinh không phản hồi GET, thử ping cơ bản...", pingErr);
           const basicPing = await fetch(`${testServerUrl}?action=getTeacherExams&gv=test_ping`, { method: "GET" });
           if (!basicPing.ok) {
             throw new Error(`Máy chủ riêng phản hồi mã lỗi HTTP ${basicPing.status}. Khi triển khai (Deploy) hãy chắc chắn chọn 'Anyone' (Bất kỳ ai).`);
           }
+        }
+
+        if (serverPermissionError) {
+          throw new Error(serverPermissionError);
         }
 
         // Kiểm tra phiên bản backend của Sheet riêng
@@ -12675,6 +12712,10 @@ function initCentralHubModal() {
         const requiredVersion = formatBackendVersion(rawReq, "3.0");
         const isCurrentUpdated = compareBackendVersions(detectedVersion, requiredVersion) >= 0;
         const displayDetectedVer = `v${detectedVersion}`;
+        const displayReqVer = `v${requiredVersion}`;
+
+        localStorage.setItem("teacher_backend_version", detectedVersion);
+        window.isTeacherBackendUpdated = isCurrentUpdated;
 
         if (currentTeacher?.username) {
           try {
@@ -12682,22 +12723,48 @@ function initCentralHubModal() {
           } catch (eU) {}
         }
 
+        const noticeBox = document.getElementById("hubVersionUpdateNotice");
         if (isCurrentUpdated || isCentralAccount() || isAdminRole() || isCurrentUserAdmin()) {
-          const noticeBox = document.getElementById("hubVersionUpdateNotice");
           if (noticeBox) noticeBox.style.display = "none";
+        } else if (noticeBox) {
+          noticeBox.style.display = "block";
+          const noticeReqText = document.getElementById("noticeRequiredVersionText");
+          const noticeCurText = document.getElementById("noticeCurrentVersionText");
+          const badgeCompare = document.getElementById("badgeVersionCompare");
+          if (noticeReqText) noticeReqText.textContent = displayReqVer;
+          if (noticeCurText) noticeCurText.textContent = displayDetectedVer;
+          if (badgeCompare) badgeCompare.textContent = `Bản mới: ${displayReqVer} (Hiện tại: ${displayDetectedVer})`;
         }
 
         // Kiểm tra ping tới Trạm Trung Tâm
         const respHub = await fetch(`${DEFAULT_GAS_API_URL}?action=getTeacherHubDirectory`, { method: "GET" });
-        if (respHub.ok) {
+        if (!isCurrentUpdated && !isCentralAccount() && !isAdminRole() && !isCurrentUserAdmin()) {
+          setHubStatus(
+            "warning",
+            `⚠️ <strong>ĐÃ KẾT NỐI ĐƯỢC SHEET RIÊNG, NHƯNG MÃ NGUỒN VẪN ĐANG LÀ BẢN CŨ (${displayDetectedVer})!</strong>${studentCountNotice}<br>` +
+            `<span style="display:inline-block;margin-top:4px;">Nếu Thầy/Cô đã dán code ${displayReqVer} vào Apps Script mà vẫn hiện ${displayDetectedVer}, nguyên nhân là khi cập nhật chưa chọn <strong>"Phiên bản mới"</strong>:</span>` +
+            `<br>• Vào Apps Script &rarr; <strong>Triển khai &rarr; Quản lý bản triển khai &rarr; Bút sửa ✏️ &rarr; Mục Phiên bản: BẮT BUỘC chọn "Phiên bản mới" &rarr; Triển khai</strong>.` +
+            `<br>• <em>(Hoặc nếu vừa bấm "Triển khai mới" thì nhớ copy đường link <code>/exec</code> mới dán lên ô URL bên trên và bấm Đồng Bộ!)</em>`
+          );
+          showToast("Web App vẫn đang chạy bản cũ!", `Máy chủ hiện tại là ${displayDetectedVer} (cần ${displayReqVer}). Hãy chọn 'Phiên bản mới' khi Triển khai!`, "warning", 7000);
+        } else if (respHub.ok) {
           setHubStatus("success", `✅ <strong>KẾT NỐI XUẤT SẮC! (${displayDetectedVer})</strong>${studentCountNotice}<br>Cả Google Sheet riêng của Thầy/Cô và Trạm Trung Tâm đều đang phản hồi rất tốt. Sẵn sàng bấm Đồng Bộ!`);
           showToast("Kết nối thành công! 🎉", `Máy chủ riêng (${displayDetectedVer}) phản hồi tốt!${studentCountNotice ? " " + studentCountNotice.replace(/<[^>]+>/g, '') : ""}`, "success", 4000);
         } else {
           setHubStatus("success", `✅ <strong>Máy chủ riêng (${displayDetectedVer}) phản hồi tốt!</strong>${studentCountNotice} (Đang sẵn sàng đồng bộ)`);
         }
       } catch (err) {
-        setHubStatus("error", `❌ <strong>Kết nối thất bại:</strong> ${err.message}<br><small>Gợi ý: Khi tạo New Deployment trên Google Sheet, mục <strong>Who has access (Ai có quyền truy cập)</strong> bắt buộc phải chọn là <strong>Anyone (Bất kỳ ai)</strong>.</small>`);
-        showToast("Lỗi kết nối", err.message, "error", 5000);
+        const errMsg = String(err.message || err || "");
+        const isPermErr = errMsg.includes("getActiveSpreadsheet") || errMsg.includes("không có quyền") || errMsg.toLowerCase().includes("permission");
+        const hintHtml = isPermErr
+          ? `<br><div style="margin-top:6px;padding:8px 10px;background:#fff;border-radius:8px;border-left:3px solid #dc2626;color:#7f1d1d;font-size:0.8rem;">
+              <strong>👉 Cách khắc phục lỗi quyền Google Sheets:</strong><br>
+              1. Mở Apps Script &rarr; chọn hàm <code>capQuyenVaKiemTra</code> (hoặc <code>initDatabase</code>) ở thanh trên &rarr; bấm <strong>Chạy (Run)</strong> &rarr; <em>Xem lại quyền &rarr; Nâng cao &rarr; Cho phép</em>.<br>
+              2. Vào <strong>Triển khai &rarr; Quản lý bản triển khai &rarr; Bút sửa ✏️</strong>: mục <strong>Phiên bản</strong> chọn <strong>Phiên bản mới</strong>, mục <strong>Thực thi dưới dạng</strong> BẮT BUỘC chọn <strong>"Tôi" (Me)</strong>, mục <strong>Ai có quyền truy cập</strong> chọn <strong>"Bất kỳ ai" (Anyone)</strong> &rarr; bấm <strong>Triển khai</strong>.
+            </div>`
+          : `<br><small>Gợi ý: Khi triển khai trên Google Sheet, mục <strong>Thực thi dưới dạng</strong> chọn <strong>Tôi (Me)</strong> và <strong>Ai có quyền truy cập</strong> bắt buộc chọn <strong>Bất kỳ ai (Anyone)</strong>.</small>`;
+        setHubStatus("error", `❌ <strong>Kết nối thất bại:</strong> ${errMsg}${hintHtml}`);
+        showToast("Lỗi kết nối", errMsg, "error", 6000);
       } finally {
         btnTestHubConnection.disabled = false;
         btnTestHubConnection.innerHTML = originalText;
@@ -12870,10 +12937,38 @@ function initCentralHubModal() {
 
         const res = await resp.json();
         if (res && res.success) {
+          // Đồng bộ lại phiên bản thực tế của Sheet riêng sau khi đồng bộ thành công
+          let syncedVersionMsg = "";
+          if (inputUrl !== DEFAULT_GAS_API_URL) {
+            try {
+              const vResp = await fetch(`${inputUrl}?action=checkBackendVersion&_t=${Date.now()}`);
+              if (vResp.ok) {
+                const vJson = await vResp.json();
+                if (vJson && vJson.version) {
+                  const detVer = formatBackendVersion(vJson.version, "2.0");
+                  localStorage.setItem("teacher_backend_version", detVer);
+                  const reqVer = formatBackendVersion(localStorage.getItem("required_backend_version") || "3.0", "3.0");
+                  const isUpdated = compareBackendVersions(detVer, reqVer) >= 0;
+                  window.isTeacherBackendUpdated = isUpdated;
+                  if (currentTeacher?.username) {
+                    fetch(`${DEFAULT_GAS_API_URL}?action=updateTeacherBackendVersion&username=${encodeURIComponent(currentTeacher.username)}&version=${encodeURIComponent(detVer)}&_t=${Date.now()}`).catch(() => {});
+                  }
+                  const noticeBox = document.getElementById("hubVersionUpdateNotice");
+                  if (isUpdated && noticeBox) {
+                    noticeBox.style.display = "none";
+                  }
+                  syncedVersionMsg = isUpdated
+                    ? ` (Phiên bản backend: <strong>v${detVer}</strong> ✅)`
+                    : ` <span style="color:#b45309;">(Lưu ý: Web App hiện vẫn đang chạy bản cũ <strong>v${detVer}</strong>, hãy vào Apps Script &rarr; Quản lý bản triển khai &rarr; chọn <strong>Phiên bản mới</strong>!)</span>`;
+                }
+              }
+            } catch (eVerSync) {}
+          }
+
           const syncDetail = (res.updatedCount !== undefined && res.addedCount !== undefined)
             ? `<br>📊 <em>Chi tiết: Đã cập nhật URL cho <strong>${res.updatedCount}</strong> học sinh cũ | Thêm mới <strong>${res.addedCount}</strong> học sinh.</em>`
             : "";
-          setHubStatus("success", `🎉 <strong>ĐỒNG BỘ THÀNH CÔNG RỰC RỠ!</strong><br>${res.message || "Đã ghi nhận máy chủ và danh bạ học sinh lên Trạm Trung Tâm."}${syncDetail}<br><small>Học sinh khi đăng nhập chỉ cần gõ tài khoản là hệ thống tự động kết nối vào đúng Google Sheet của Thầy/Cô!</small>`);
+          setHubStatus("success", `🎉 <strong>ĐỒNG BỘ THÀNH CÔNG RỰC RỠ!</strong>${syncedVersionMsg}<br>${res.message || "Đã ghi nhận máy chủ và danh bạ học sinh lên Trạm Trung Tâm."}${syncDetail}<br><small>Học sinh khi đăng nhập chỉ cần gõ tài khoản là hệ thống tự động kết nối vào đúng Google Sheet của Thầy/Cô!</small>`);
           showToast("Đồng bộ thành công! 🌐", res.message || `Đã đồng bộ ${studentsToSend.length} học sinh lên Trạm Trung Tâm!`, "success", 6000);
           try { loadTeacherExams(false); } catch (eExams) {}
         } else {
@@ -12882,8 +12977,21 @@ function initCentralHubModal() {
 
       } catch (err) {
         console.error("Lỗi đồng bộ Trạm Trung Tâm:", err);
-        setHubStatus("error", `❌ <strong>Lỗi đồng bộ:</strong> ${err.message}`);
-        showToast("Đồng bộ thất bại", err.message, "error", 5000);
+        const errMsg = String(err.message || err || "");
+        const isPermErr = errMsg.includes("getActiveSpreadsheet") || errMsg.includes("không có quyền") || errMsg.toLowerCase().includes("permission");
+        const permHint = isPermErr
+          ? `<br><div style="margin-top:6px;padding:8px 10px;background:#fff;border-radius:8px;border-left:3px solid #dc2626;color:#7f1d1d;font-size:0.8rem;">
+              <strong>👉 Cách khắc phục ngay lỗi quyền Google Apps Script:</strong><br>
+              1. Mở Google Sheet cá nhân &rarr; <em>Tiện ích mở rộng &rarr; Apps Script</em>.<br>
+              2. Chọn hàm <code>capQuyenVaKiemTra</code> (hoặc <code>initDatabase</code>) ở thanh trên &rarr; bấm <strong>Chạy (Run)</strong> &rarr; cấp quyền cho tài khoản.<br>
+              3. Bấm <strong>Triển khai &rarr; Quản lý bản triển khai &rarr; Bút sửa ✏️</strong>:<br>
+              &nbsp;&nbsp;• <strong>Phiên bản:</strong> chọn <strong>Phiên bản mới</strong><br>
+              &nbsp;&nbsp;• <strong>Thực thi dưới dạng:</strong> BẮT BUỘC chọn <strong>"Tôi" (Me)</strong> <em>(nếu chọn Người dùng truy cập sẽ báo lỗi này!)</em><br>
+              &nbsp;&nbsp;• <strong>Ai có quyền truy cập:</strong> chọn <strong>"Bất kỳ ai" (Anyone)</strong> &rarr; bấm <strong>Triển khai</strong>.
+            </div>`
+          : "";
+        setHubStatus("error", `❌ <strong>Lỗi đồng bộ:</strong> ${errMsg}${permHint}`);
+        showToast("Đồng bộ thất bại", errMsg, "error", 6000);
       } finally {
         btnExecuteHubSync.disabled = false;
         if (btnExecuteHubSyncText) btnExecuteHubSyncText.textContent = "🚀 Bắt đầu Đồng Bộ Lên Hub";
@@ -12995,7 +13103,7 @@ function initShareExamModal() {
           choXemLaiBai: (currentExamToShare.choXemLaiBai !== false),
           choXemDiem: (currentExamToShare.choXemDiem !== false),
           cauHinhDiemDungSai: (currentExamToShare.cauHinhDiemDungSai || currentExamToShare.duLieuDe?.cauHinhDiemDungSai || "bo_gddt"),
-          usernameGV: recipient.maGV,
+          usernameGV: String(recipient.maGV || "").replace(/^'+/, ""),
           hoTenGV: recipient.hoTenGV || recipient.maGV,
           duLieuDe: duLieuDeObj
         };
@@ -13006,12 +13114,22 @@ function initShareExamModal() {
           body: JSON.stringify(sharePayload)
         });
 
-        const resData = await res.json();
+        const rawResText = await res.text();
+        if (!rawResText || rawResText.trim().startsWith("<")) {
+          setShareAlert("error", "❌ Máy chủ Google Sheet của Giáo viên nhận đang yêu cầu đăng nhập hoặc chưa triển khai quyền 'Anyone (Bất kỳ ai)'. Vui lòng nhờ Giáo viên đó kiểm tra lại Web App và Đồng bộ Hub!");
+          return;
+        }
+        const resData = JSON.parse(rawResText);
         if (resData && resData.success) {
-          showToast("Chia sẻ thành công! 📤", `Đã gửi đề thi "${currentExamToShare.tenKyThi}" thành công sang Google Sheet của thầy/cô ${recipient.hoTenGV || recipient.maGV}!`, "success", 5000);
+          showToast("Chia sẻ thành công! 📤", `Đã gửi đề thi "${currentExamToShare.tenKyThi}" thành công sang Google Sheet của thầy/cô ${recipient.hoTenGV || recipient.maGV}! (Thầy/cô nhận hãy bấm 'Tải lại danh sách' nếu đang mở trang)`, "success", 6000);
           closeShareExamModal();
         } else {
-          setShareAlert("error", `❌ Không thể lưu đề sang GV: ${resData?.message || "Lỗi không xác định"}`);
+          const msgErr = String(resData?.message || "Lỗi không xác định");
+          const is50kOrPerm = msgErr.includes("50000") || msgErr.includes("50,000") || msgErr.includes("getActiveSpreadsheet") || msgErr.includes("quyền");
+          const extraAdvice = is50kOrPerm
+            ? "<br><small>💡 Giáo viên nhận cần cập nhật mã nguồn <strong>Teacher_Code.gs bản 3.0</strong> và triển khai đúng quyền <strong>Tôi (Me) + Bất kỳ ai (Anyone)</strong>.</small>"
+            : "";
+          setShareAlert("error", `❌ Không thể lưu đề sang GV: ${msgErr}${extraAdvice}`);
         }
       } catch (err) {
         console.error("Lỗi khi chia sẻ đề thi:", err);

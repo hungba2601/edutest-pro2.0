@@ -93,6 +93,21 @@ function getSpreadsheet() {
 
 /**
  * ============================================================================
+ * HÀM CẤP QUYỀN & KIỂM TRA NHANH (CHỌN HÀM NÀY RỒI BẤM 'CHẠY' KHI CẦN CẤP QUYỀN)
+ * ============================================================================
+ */
+function capQuyenVaKiemTra() {
+  const ss = getSpreadsheet();
+  if (!ss) {
+    Logger.log("❌ Không tìm thấy Bảng tính Google Sheets đang mở!");
+    return;
+  }
+  initDatabase();
+  Logger.log("✅ Đã cấp quyền và kiểm tra Sheet thành công! Phiên bản Teacher_Code.gs: " + TEACHER_BACKEND_VERSION);
+}
+
+/**
+ * ============================================================================
  * HÀM CHẠY TRỰC TIẾP: TỰ ĐỘNG THÊM CỘT E (MÔN DẠY) VÀO SHEET DATA_GIAOVIEN
  * Chọn hàm 'chayThemCotMonDayChoGiaoVien' trong menu dropdown rồi bấm 'Chạy' (Run)
  * ============================================================================
@@ -534,9 +549,14 @@ function doGet(e) {
     };
     return createJsonResponse(response);
   } catch (err) {
+    const rawMsg = err.toString();
+    let friendlyHint = "";
+    if (rawMsg.indexOf("getActiveSpreadsheet") !== -1 || rawMsg.indexOf("không có quyền") !== -1 || rawMsg.indexOf("permission") !== -1) {
+      friendlyHint = " | HƯỚNG DẪN SỬA: Trong Apps Script, khi Triển khai (Deploy), mục 'Thực thi dưới dạng' BẮT BUỘC chọn 'Tôi' (Me), mục 'Ai có quyền truy cập' chọn 'Bất kỳ ai' (Anyone), và chạy hàm 'capQuyenVaKiemTra' (hoặc 'initDatabase') 1 lần để cấp quyền.";
+    }
     return createJsonResponse({
       success: false,
-      message: "Lỗi GET API: " + err.toString()
+      message: "Lỗi GET API: " + rawMsg + friendlyHint
     });
   }
 }
@@ -641,9 +661,14 @@ function doPost(e) {
     }
 
   } catch (error) {
+    const rawMsg = error.toString();
+    let friendlyHint = "";
+    if (rawMsg.indexOf("getActiveSpreadsheet") !== -1 || rawMsg.indexOf("không có quyền") !== -1 || rawMsg.indexOf("permission") !== -1) {
+      friendlyHint = " | HƯỚNG DẪN SỬA: Trong Apps Script, mục 'Thực thi dưới dạng' BẮT BUỘC chọn 'Tôi' (Me), mục 'Ai có quyền truy cập' chọn 'Bất kỳ ai' (Anyone), và chạy hàm 'capQuyenVaKiemTra' (hoặc 'initDatabase') 1 lần để cấp quyền.";
+    }
     return createJsonResponse({
       success: false,
-      message: "Lỗi xử lý máy chủ: " + error.toString()
+      message: "Lỗi xử lý máy chủ: " + rawMsg + friendlyHint
     });
   }
 }
@@ -1118,7 +1143,11 @@ function handleSaveExam(payload) {
       if (String(data[i][0]).trim() === maDe) {
         const rowNum = i + 1;
         sheetDeThi.getRange(rowNum, 2).setValue(tenKyThi);
-        if (usernameGV) sheetDeThi.getRange(rowNum, 3).setValue(usernameGV);
+        if (usernameGV) {
+          const gvCell = sheetDeThi.getRange(rowNum, 3);
+          gvCell.setNumberFormat("@");
+          gvCell.setValue(usernameGV);
+        }
         sheetDeThi.getRange(rowNum, 4).setValue(lopChoPhep);
         sheetDeThi.getRange(rowNum, 5).setValue(thoiGian);
         sheetDeThi.getRange(rowNum, 6).setValue(trangThai);
@@ -1148,7 +1177,11 @@ function handleSaveExam(payload) {
         const rowNum = i + 1;
         maDe = String(data[i][0]).trim(); // Giữ nguyên mã đề cũ đã có
         sheetDeThi.getRange(rowNum, 2).setValue(tenKyThi);
-        if (usernameGV) sheetDeThi.getRange(rowNum, 3).setValue(usernameGV);
+        if (usernameGV) {
+          const gvCell = sheetDeThi.getRange(rowNum, 3);
+          gvCell.setNumberFormat("@");
+          gvCell.setValue(usernameGV);
+        }
         sheetDeThi.getRange(rowNum, 4).setValue(lopChoPhep);
         sheetDeThi.getRange(rowNum, 5).setValue(thoiGian);
         sheetDeThi.getRange(rowNum, 6).setValue(trangThai);
@@ -1183,6 +1216,11 @@ function handleSaveExam(payload) {
     try {
       sheetDeThi.appendRow(newRow);
       const newRowNum = sheetDeThi.getLastRow();
+      if (usernameGV) {
+        const gvCell = sheetDeThi.getRange(newRowNum, 3);
+        gvCell.setNumberFormat("@");
+        gvCell.setValue(usernameGV);
+      }
       writeFullExamJson(sheetDeThi, newRowNum, cols.jsonCol + 1, duLieuDeStr);
     } catch (appErr) {
       return createJsonResponse({
@@ -1281,6 +1319,7 @@ function handleGetTeacherExams(payload) {
 
   return createJsonResponse({
     success: true,
+    version: TEACHER_BACKEND_VERSION,
     exams: exams
   });
 }

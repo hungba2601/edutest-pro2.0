@@ -2966,14 +2966,21 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
                   id="noticeCurrentVersionText" style="color: #ea580c;">v2.8 (Bản cũ)</strong>).
               </p>
               <div
-                style="font-size: 0.8rem; color: #7c2d12; line-height: 1.5; background: rgba(255,255,255,0.7); padding: 0.6rem 0.85rem; border-radius: 8px; border-left: 3px solid #ea580c;">
-                <strong>👉 Các bước cập nhật nhanh:</strong>
-                <ol style="margin: 0.25rem 0 0 1.1rem; padding: 0;">
+                style="font-size: 0.8rem; color: #7c2d12; line-height: 1.55; background: rgba(255,255,255,0.85); padding: 0.65rem 0.9rem; border-radius: 8px; border-left: 3px solid #ea580c;">
+                <strong>👉 Các bước cập nhật chuẩn (tránh bị giữ lại bản cũ v2.0 hoặc lỗi quyền):</strong>
+                <ol style="margin: 0.3rem 0 0 1.15rem; padding: 0;">
                   <li>Bấm nút <strong>"Sao Chép Mã Code (.gs)"</strong> màu xanh bên dưới.</li>
-                  <li>Mở Google Sheets của Thầy/Cô > vào <em>Tiện ích mở rộng -> Apps Script</em>.</li>
-                  <li>Nhấn Ctrl+A rồi Ctrl+V dán đè toàn bộ mã mới vào file <code>Code.gs</code>.</li>
-                  <li>Bấm <strong>Triển khai (Deploy) -> Quản lý bản triển khai (hoặc Triển khai mới)</strong> để kích
-                    hoạt phiên bản mới!</li>
+                  <li>Mở Google Sheets của Thầy/Cô &gt; vào <em>Tiện ích mở rộng &rarr; Apps Script</em>.</li>
+                  <li>Nhấn <code>Ctrl+A</code> rồi <code>Ctrl+V</code> dán đè toàn bộ mã mới vào file <code>Code.gs</code>, bấm <strong>Lưu (Ctrl+S)</strong>.</li>
+                  <li><em>(Cấp quyền lần đầu hoặc khi báo lỗi quyền):</em> Chọn hàm <code>capQuyenVaKiemTra</code> (hoặc <code>initDatabase</code>) ở thanh trên &rarr; bấm <strong>Chạy (Run)</strong> &rarr; <em>Xem lại quyền &rarr; Nâng cao &rarr; Đi tới... &rarr; Cho phép</em>.</li>
+                  <li>Bấm <strong>Triển khai (Deploy) &rarr; Quản lý bản triển khai &rarr; biểu tượng bút Sửa ✏️</strong>:
+                    <ul style="margin: 0.2rem 0 0.2rem 1rem; padding: 0; list-style-type: disc;">
+                      <li>Mục <strong>Phiên bản (Version)</strong>: <span style="color: #dc2626; font-weight: 800;">BẮT BUỘC chọn "Phiên bản mới" (New version)</span> <em>(nếu bỏ qua bước này sẽ vẫn chạy v2.0)</em>.</li>
+                      <li>Mục <strong>Thực thi dưới dạng</strong>: chọn <strong>"Tôi" (Me)</strong>.</li>
+                      <li>Mục <strong>Ai có quyền truy cập</strong>: chọn <strong>"Bất kỳ ai" (Anyone)</strong>.</li>
+                      <li>Bấm <strong>Triển khai</strong> (nếu dùng <em>Triển khai mới</em> tạo link mới thì copy link <code>/exec</code> mới dán lên ô URL bên trên và bấm <strong>Bắt đầu Đồng Bộ Lên Hub</strong>).</li>
+                    </ul>
+                  </li>
                 </ol>
               </div>
             </div>
@@ -3000,7 +3007,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
             </div>
           </div>
           <button type="button" id="btnCopyTeacherGasCode"
-            style="padding: 0.55rem 1.15rem; font-size: 0.82rem; font-weight: 700; background: linear-gradient(135deg, #16a34a, #15803d); color: #ffffff; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(22,163,74,0.3); transition: all 0.2s ease; white-space: nowrap;">
+            style="padding: 0.55rem 1.15rem; font-size: 0.82rem; font-weight: 700; background-color: #15803d !important; background-image: linear-gradient(135deg, #16a34a, #15803d) !important; color: #ffffff !important; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(22,163,74,0.3); transition: all 0.2s ease; white-space: nowrap; opacity: 1 !important;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
@@ -3482,7 +3489,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
   </div>
 
   <!-- Dữ liệu mã nguồn Teacher_Code.gs chuẩn 5 Sheet hỗ trợ sao chép 1 chạm -->
-  <script src="js/gas_code_content.js?v=4.8"></script>
+  <script src="js/gas_code_content.js?v=4.9"></script>
   <!-- Background Music (Love Story, Sealed With a Kiss & Woman in Love 30%) -->
   <script src="js/bg_music.js?v=2.6"></script>
   <!-- Script đồng bộ thanh Bottom Navigation Tabs mượt mà trên mobile -->
@@ -3824,7 +3831,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
     </div>
   </div>
 
-  <script src="js/teacher.js?v=14.4"></script>
+  <script src="js/teacher.js?v=14.5"></script>
 </body>
 
 </html>
