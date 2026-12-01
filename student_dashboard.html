@@ -1,21 +1,25 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>EduTest Pro 2.0 - Phòng Thi Trực Tuyến</title>
-  <meta name="description" content="Phòng thi trực tuyến với đồng hồ đếm ngược, làm bài trắc nghiệm 4 lựa chọn, đúng/sai và tự luận.">
-  
+  <meta name="description"
+    content="Phòng thi trực tuyến với đồng hồ đếm ngược, làm bài trắc nghiệm 4 lựa chọn, đúng/sai và tự luận.">
+
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+
   <!-- Style CSS -->
   <link rel="stylesheet" href="css/style.css?v=2.3">
   <link rel="stylesheet" href="css/student.css?v=4.6">
   <link rel="stylesheet" href="css/bg_music.css?v=2.0">
 </head>
+
 <body>
 
   <!-- Ambient Dynamic Background -->
@@ -32,8 +36,9 @@
     <div class="nav-brand">
       <div class="brand-badge-sm student-badge">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
-          <path d="M6 6h10"/><path d="M6 10h10"/>
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
+          <path d="M6 6h10" />
+          <path d="M6 10h10" />
         </svg>
       </div>
       <div class="brand-text">
@@ -43,7 +48,7 @@
     </div>
 
     <!-- User Profile & Logout -->
-        <!-- User Profile Dropdown & Logout -->
+    <!-- User Profile Dropdown & Logout -->
     <div class="nav-user">
       <div class="user-dropdown-wrap">
         <div class="user-profile-trigger" id="userProfileTrigger" title="Tài khoản cá nhân & Đổi mật khẩu">
@@ -52,7 +57,9 @@
             <span class="user-fullname" id="hsFullName">Đang tải...</span>
             <span class="user-sub" id="hsClassSchool">Lớp: -- | Trường: --</span>
           </div>
-          <svg class="user-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+          <svg class="user-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
         </div>
 
         <!-- Menu thả xuống -->
@@ -62,16 +69,26 @@
             <span class="dropdown-user-badge hs">Học Sinh</span>
           </div>
           <button type="button" class="dropdown-item-btn" id="btnOpenProfileModal">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
             <span>Thông tin cá nhân</span>
           </button>
           <button type="button" class="dropdown-item-btn" id="btnOpenChangePassModal">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
             <span>Đổi mật khẩu</span>
           </button>
           <div class="dropdown-divider-line"></div>
           <button type="button" class="dropdown-item-btn logout" id="btnLogoutDropdown">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
             <span>Đăng xuất</span>
           </button>
         </div>
@@ -79,9 +96,9 @@
 
       <button class="btn-logout" id="btnLogout" title="Đăng xuất">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-          <polyline points="16 17 21 12 16 7"/>
-          <line x1="21" y1="12" x2="9" y2="12"/>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
         </svg>
         <span>Đăng xuất</span>
       </button>
@@ -92,13 +109,13 @@
        VIEW 1: DANH SÁCH BÀI KIỂM TRA ĐANG MỞ
        ==================================================================== -->
   <main class="student-main" id="viewExamList">
-    
+
     <!-- Welcome Candidate Card -->
     <div class="candidate-profile-card">
       <div class="candidate-avatar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-          <circle cx="12" cy="7" r="4"/>
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
         </svg>
       </div>
       <div class="candidate-details">
@@ -117,14 +134,15 @@
     <div class="exam-section-header">
       <div>
         <h2 class="section-title">Kỳ Thi Đang Mở Cho Lớp Bạn</h2>
-        <p class="section-subtitle">Chỉ hiển thị các đề thi đang ở trạng thái <strong>"Mở"</strong> và cho phép lớp của bạn tham gia.</p>
+        <p class="section-subtitle">Chỉ hiển thị các đề thi đang ở trạng thái <strong>"Mở"</strong> và cho phép lớp của
+          bạn tham gia.</p>
       </div>
       <button type="button" id="btnRefreshStudentExams" class="btn-refresh-exams">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-          <path d="M3 3v5h5"/>
-          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-          <path d="M16 21h5v-5"/>
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 21h5v-5" />
         </svg>
         <span>Làm mới danh sách</span>
       </button>
@@ -144,7 +162,7 @@
        VIEW 2: PHÒNG THI TẬP TRUNG (EXAM ROOM)
        ==================================================================== -->
   <div class="exam-room-wrapper" id="viewExamRoom" style="display: none;">
-    
+
     <!-- Floating Header: Timer & Actions -->
     <header class="exam-sticky-header">
       <div class="exam-info-head">
@@ -153,7 +171,8 @@
         <span class="exam-active-code" id="roomExamCode">DE_001</span>
         <div class="proctoring-indicator-tag" id="examProctoringTag" style="display: none;">
           <span class="proctoring-dot-pulse"></span>
-          <span class="proctoring-text">Giám sát: <b id="proctoringViolationCount">0</b>/<span id="proctoringMaxAllowed">5</span> lần vi phạm</span>
+          <span class="proctoring-text">Giám sát: <b id="proctoringViolationCount">0</b>/<span
+              id="proctoringMaxAllowed">5</span> lần vi phạm</span>
         </div>
       </div>
 
@@ -161,8 +180,8 @@
         <!-- ĐỒNG HỒ ĐẾM NGƯỢC (COUNTDOWN TIMER) -->
         <div class="countdown-timer-box" id="timerBox">
           <svg class="timer-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
           </svg>
           <div class="timer-numbers">
             <span id="timerMinutes">45</span>:<span id="timerSeconds">00</span>
@@ -172,8 +191,10 @@
         <!-- Nút mở Bảng Câu Hỏi trên Mobile -->
         <button type="button" class="btn-mobile-palette-toggle" id="btnToggleMobilePalette" title="Bảng câu hỏi">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
-            <rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
           </svg>
           <span class="mobile-pal-text">Bảng câu</span>
           <span class="badge-mobile-answered" id="mobileAnsweredBadge">0/0</span>
@@ -182,7 +203,7 @@
         <!-- Nút Nộp Bài -->
         <button type="button" class="btn-submit-exam" id="btnSubmitExam">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polyline points="20 6 9 17 4 12"/>
+            <polyline points="20 6 9 17 4 12" />
           </svg>
           <span>Nộp Bài</span>
         </button>
@@ -194,7 +215,7 @@
 
     <!-- Nội dung Đề thi (2 Cột: Đề thi bên trái, Bảng câu hỏi bên phải) -->
     <div class="exam-room-layout">
-      
+
       <!-- Cột Trái: Danh sách câu hỏi Trắc nghiệm & Tự luận -->
       <div class="exam-questions-col" id="examQuestionsContainer">
         <!-- Render các câu hỏi trắc nghiệm & tự luận -->
@@ -208,9 +229,10 @@
               <h3 class="palette-title">Bảng Câu Hỏi</h3>
               <p class="palette-subtitle">Bấm vào số câu để chuyển nhanh</p>
             </div>
-            <button type="button" class="btn-close-palette-mobile" id="btnCloseMobilePalette" aria-label="Đóng bảng câu hỏi">✕</button>
+            <button type="button" class="btn-close-palette-mobile" id="btnCloseMobilePalette"
+              aria-label="Đóng bảng câu hỏi">✕</button>
           </div>
-          
+
           <div class="palette-grid" id="paletteGrid">
             <!-- Render các nút số câu hỏi 1, 2, 3... -->
           </div>
@@ -246,17 +268,24 @@
       <p class="result-subtitle" id="resultGreeting">Chúc mừng bạn đã nộp bài thành công.</p>
 
       <!-- Thông báo khi kỳ thi KHÓA xem điểm -->
-      <div id="resultScoreLockedNotice" class="score-locked-card" style="display: none; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; text-align: center;">
-        <div style="width: 52px; height: 52px; margin: 0 auto 0.75rem; background: #eff6ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.6rem;">🔒</div>
-        <h3 style="color: #1e293b; font-size: 1.1rem; font-weight: 800; margin: 0 0 0.4rem;">Kỳ thi đã khóa xem điểm số</h3>
+      <div id="resultScoreLockedNotice" class="score-locked-card"
+        style="display: none; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: var(--radius-md); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; text-align: center;">
+        <div
+          style="width: 52px; height: 52px; margin: 0 auto 0.75rem; background: #eff6ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.6rem;">
+          🔒</div>
+        <h3 style="color: #1e293b; font-size: 1.1rem; font-weight: 800; margin: 0 0 0.4rem;">Kỳ thi đã khóa xem điểm số
+        </h3>
         <p style="margin: 0; font-size: 0.88rem; color: #64748b; line-height: 1.55;">
-          Giáo viên đã đặt chế độ <strong>"Không cho xem điểm"</strong> khi nộp bài. Toàn bộ bài thi trắc nghiệm & tự luận của bạn đã được hệ thống lưu an toàn. Điểm số chính thức sẽ được Giáo viên công bố sau.
+          Giáo viên đã đặt chế độ <strong>"Không cho xem điểm"</strong> khi nộp bài. Toàn bộ bài thi trắc nghiệm & tự
+          luận của bạn đã được hệ thống lưu an toàn. Điểm số chính thức sẽ được Giáo viên công bố sau.
         </p>
       </div>
 
       <div class="result-score-container" id="resultScoreContainer">
         <div class="result-score-badge">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
           <span>ĐIỂM PHẦN TRẮC NGHIỆM</span>
         </div>
         <div class="result-score-circle">
@@ -264,7 +293,8 @@
           <span class="score-max" id="resultScoreMax">/ 7 điểm</span>
         </div>
         <div class="result-score-note" id="resultScoreNote">
-          📝 <strong>Lưu ý:</strong> Điểm số trên là <strong>Điểm phần trắc nghiệm</strong>. Phần tự luận giáo viên sẽ tự chấm và tổng kết điểm sau.
+          📝 <strong>Lưu ý:</strong> Điểm số trên là <strong>Điểm phần trắc nghiệm</strong>. Phần tự luận giáo viên sẽ
+          tự chấm và tổng kết điểm sau.
         </div>
       </div>
 
@@ -289,28 +319,38 @@
       </div>
 
       <!-- Thông báo khi kỳ thi KHÓA xem lại bài (Thi chính thức) -->
-      <div id="resultReviewLockedNotice" class="review-locked-card" style="display: none; background: #fffbeb; border: 1.5px solid #fde68a; border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-top: 1.25rem; text-align: left;">
+      <div id="resultReviewLockedNotice" class="review-locked-card"
+        style="display: none; background: #fffbeb; border: 1.5px solid #fde68a; border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-top: 1.25rem; text-align: left;">
         <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
           <div style="font-size: 1.4rem; line-height: 1;">🔒</div>
           <div>
-            <strong style="color: #92400e; font-size: 0.95rem; display: block; margin-bottom: 0.25rem;">Kỳ thi này đã khóa tính năng xem lại bài</strong>
+            <strong style="color: #92400e; font-size: 0.95rem; display: block; margin-bottom: 0.25rem;">Kỳ thi này đã
+              khóa tính năng xem lại bài</strong>
             <p style="margin: 0; font-size: 0.85rem; color: #b45309; line-height: 1.5;">
-              Giáo viên đã đặt chế độ <strong>"Thi / Kiểm tra chính thức"</strong>. Để đảm bảo tính bảo mật và công bằng cho các ca thi, hệ thống không mở xem lại câu hỏi và đáp án chi tiết.
+              Giáo viên đã đặt chế độ <strong>"Thi / Kiểm tra chính thức"</strong>. Để đảm bảo tính bảo mật và công bằng
+              cho các ca thi, hệ thống không mở xem lại câu hỏi và đáp án chi tiết.
             </p>
           </div>
         </div>
       </div>
 
       <!-- Khối các nút hành động -->
-      <div class="result-actions" style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: 1.5rem;">
-        <button type="button" id="btnResultReplayConfetti" class="btn-replay-confetti" title="Bắn lại pháo hoa giấy màu chúc mừng (tối đa 3 lần)">
+      <div class="result-actions"
+        style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap; margin-top: 1.5rem;">
+        <button type="button" id="btnResultReplayConfetti" class="btn-replay-confetti"
+          title="Bắn lại pháo hoa giấy màu chúc mừng (tối đa 3 lần)">
           <span>🎊 Bắn Pháo Giấy (3)</span>
         </button>
-        <button type="button" id="btnReviewExamDetail" class="btn-review-exam-detail" style="display: none; padding: 0.85rem 1.5rem; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; border: none; border-radius: var(--radius-md); font-size: 0.95rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <button type="button" id="btnReviewExamDetail" class="btn-review-exam-detail"
+          style="display: none; padding: 0.85rem 1.5rem; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; border: none; border-radius: var(--radius-md); font-size: 0.95rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
           <span>Xem Lại Bài Làm & Đáp Án</span>
         </button>
-        <button type="button" id="btnBackToHome" class="btn-primary-home" style="margin: 0; width: auto; padding: 0.85rem 1.75rem;">
+        <button type="button" id="btnBackToHome" class="btn-primary-home"
+          style="margin: 0; width: auto; padding: 0.85rem 1.75rem;">
           Quay Về Danh Sách Kỳ Thi
         </button>
       </div>
@@ -320,22 +360,32 @@
   <!-- ====================================================================
        MODAL XEM LẠI BÀI LÀM & ĐÁP ÁN CHI TIẾT (CHO CHẾ ĐỘ ÔN TẬP)
        ==================================================================== -->
-  <div class="modal-backdrop" id="reviewExamModal" style="display: none; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; background: rgba(15, 23, 42, 0.7) !important; backdrop-filter: blur(6px) !important; -webkit-backdrop-filter: blur(6px) !important; z-index: 999999 !important; align-items: center !important; justify-content: center !important; padding: 1.25rem !important; box-sizing: border-box !important;" aria-hidden="true">
-    <div class="modal-card review-modal-card" style="width: 100%; max-width: 900px; max-height: 90vh; display: flex; flex-direction: column; background: #ffffff; border-radius: var(--radius-lg); box-shadow: 0 20px 40px rgba(0,0,0,0.3); overflow: hidden;">
-      <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 1.5rem; background: #f8fafc; border-bottom: 1.5px solid #e2e8f0;">
+  <div class="modal-backdrop" id="reviewExamModal"
+    style="display: none; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; background: rgba(15, 23, 42, 0.7) !important; backdrop-filter: blur(6px) !important; -webkit-backdrop-filter: blur(6px) !important; z-index: 999999 !important; align-items: center !important; justify-content: center !important; padding: 1.25rem !important; box-sizing: border-box !important;"
+    aria-hidden="true">
+    <div class="modal-card review-modal-card"
+      style="width: 100%; max-width: 900px; max-height: 90vh; display: flex; flex-direction: column; background: #ffffff; border-radius: var(--radius-lg); box-shadow: 0 20px 40px rgba(0,0,0,0.3); overflow: hidden;">
+      <div class="modal-header"
+        style="display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 1.5rem; background: #f8fafc; border-bottom: 1.5px solid #e2e8f0;">
         <div>
-          <h3 style="font-size: 1.2rem; font-weight: 800; color: #0f172a; margin: 0;" id="reviewModalExamTitle">Xem Lại Bài Làm & Đáp Án Chi Tiết</h3>
-          <p style="margin: 0.25rem 0 0; font-size: 0.85rem; color: #64748b;" id="reviewModalScoreStats">Điểm số: -- | Đúng: -- câu</p>
+          <h3 style="font-size: 1.2rem; font-weight: 800; color: #0f172a; margin: 0;" id="reviewModalExamTitle">Xem Lại
+            Bài Làm & Đáp Án Chi Tiết</h3>
+          <p style="margin: 0.25rem 0 0; font-size: 0.85rem; color: #64748b;" id="reviewModalScoreStats">Điểm số: -- |
+            Đúng: -- câu</p>
         </div>
-        <button type="button" class="btn-close-modal" id="btnCloseReviewModal" style="background: none; border: none; font-size: 1.5rem; color: #64748b; cursor: pointer; padding: 0.25rem 0.5rem; line-height: 1;">✕</button>
+        <button type="button" class="btn-close-modal" id="btnCloseReviewModal"
+          style="background: none; border: none; font-size: 1.5rem; color: #64748b; cursor: pointer; padding: 0.25rem 0.5rem; line-height: 1;">✕</button>
       </div>
 
-      <div class="review-modal-body" id="reviewModalBody" style="flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; background: #f8fafc;">
+      <div class="review-modal-body" id="reviewModalBody"
+        style="flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; background: #f8fafc;">
         <!-- Danh sách câu hỏi, câu trả lời của học sinh và đáp án đúng được render ở đây -->
       </div>
 
-      <div class="modal-footer" style="display: flex; justify-content: flex-end; padding: 1rem 1.5rem; background: #ffffff; border-top: 1.5px solid #e2e8f0;">
-        <button type="button" id="btnCloseReviewFooter" style="padding: 0.65rem 1.5rem; font-size: 0.9rem; font-weight: 700; border-radius: var(--radius-md); background: #2563eb; color: #ffffff; border: none; cursor: pointer;">
+      <div class="modal-footer"
+        style="display: flex; justify-content: flex-end; padding: 1rem 1.5rem; background: #ffffff; border-top: 1.5px solid #e2e8f0;">
+        <button type="button" id="btnCloseReviewFooter"
+          style="padding: 0.65rem 1.5rem; font-size: 0.9rem; font-weight: 700; border-radius: var(--radius-md); background: #2563eb; color: #ffffff; border: none; cursor: pointer;">
           Đóng Xem Lại
         </button>
       </div>
@@ -348,17 +398,25 @@
   </footer>
 
   <!-- MODAL THÔNG TIN CÁ NHÂN HỌC SINH -->
-  <div class="modal-backdrop" id="modalStudentProfile" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box;" aria-hidden="true">
-    <div class="modal-card" style="width: 100%; max-width: 580px; background: #ffffff; border-radius: var(--radius-lg); box-shadow: 0 25px 50px rgba(0,0,0,0.25); overflow: hidden;">
+  <div class="modal-backdrop" id="modalStudentProfile"
+    style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box;"
+    aria-hidden="true">
+    <div class="modal-card"
+      style="width: 100%; max-width: 580px; background: #ffffff; border-radius: var(--radius-lg); box-shadow: 0 25px 50px rgba(0,0,0,0.25); overflow: hidden;">
       <div class="modal-profile-header">
-        <button type="button" class="btn-close-modal" id="btnCloseProfileModal" style="position: absolute; right: 1rem; top: 1rem; background: none; border: none; font-size: 1.4rem; color: #64748b; cursor: pointer;">✕</button>
+        <button type="button" class="btn-close-modal" id="btnCloseProfileModal"
+          style="position: absolute; right: 1rem; top: 1rem; background: none; border: none; font-size: 1.4rem; color: #64748b; cursor: pointer;">✕</button>
         <div class="modal-profile-avatar-wrap student" id="modalHsAvatarLarge">HS</div>
-        <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a;" id="modalProfileFullName">Học Sinh</h3>
-        <span class="dropdown-user-badge hs" style="margin-top: 6px; padding: 3px 12px; font-size: 0.78rem;">Tài Khoản Thí Sinh</span>
+        <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a;" id="modalProfileFullName">Học Sinh
+        </h3>
+        <span class="dropdown-user-badge hs" style="margin-top: 6px; padding: 3px 12px; font-size: 0.78rem;">Tài Khoản
+          Thí Sinh</span>
       </div>
 
       <div style="padding: 1.5rem;">
-        <h4 style="margin: 0 0 0.5rem; font-size: 0.88rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: 0.04em;">Thông Tin Thí Sinh</h4>
+        <h4
+          style="margin: 0 0 0.5rem; font-size: 0.88rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: 0.04em;">
+          Thông Tin Thí Sinh</h4>
         <div class="profile-info-grid">
           <div class="profile-info-item">
             <span class="profile-info-label">Mã tài khoản HS</span>
@@ -386,46 +444,67 @@
           </div>
         </div>
 
-        <div style="margin-top: 1.25rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
-          <div style="display: flex; align-items: center; gap: 8px; color: #047857; font-size: 0.86rem; font-weight: 600;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <div
+          style="margin-top: 1.25rem; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
+          <div
+            style="display: flex; align-items: center; gap: 8px; color: #047857; font-size: 0.86rem; font-weight: 600;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
             <span>Bảo mật tài khoản của bạn</span>
           </div>
-          <button type="button" id="btnSwitchToChangePwdModal" style="background: #059669; color: #ffffff; border: none; border-radius: 8px; padding: 0.45rem 0.9rem; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
+          <button type="button" id="btnSwitchToChangePwdModal"
+            style="background: #059669; color: #ffffff; border: none; border-radius: 8px; padding: 0.45rem 0.9rem; font-size: 0.82rem; font-weight: 700; cursor: pointer;">
             Đổi Mật Khẩu
           </button>
         </div>
       </div>
 
-      <div class="modal-footer" style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1.5px solid #e2e8f0; display: flex; justify-content: flex-end;">
-        <button type="button" class="btn-cancel" id="btnCloseProfileModalBottom" style="padding: 0.55rem 1.5rem; font-size: 0.88rem; font-weight: 700; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer;">Đóng</button>
+      <div class="modal-footer"
+        style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1.5px solid #e2e8f0; display: flex; justify-content: flex-end;">
+        <button type="button" class="btn-cancel" id="btnCloseProfileModalBottom"
+          style="padding: 0.55rem 1.5rem; font-size: 0.88rem; font-weight: 700; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer;">Đóng</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL ĐỔI MẬT KHẨU HỌC SINH -->
-  <div class="modal-backdrop" id="modalStudentChangePassword" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box;" aria-hidden="true">
-    <div class="modal-card" style="width: 100%; max-width: 480px; background: #ffffff; border-radius: var(--radius-lg); box-shadow: 0 25px 50px rgba(0,0,0,0.25); overflow: hidden;">
-      <div style="padding: 1.25rem 1.5rem; background: #064e3b; color: #ffffff; display: flex; justify-content: space-between; align-items: center;">
+  <div class="modal-backdrop" id="modalStudentChangePassword"
+    style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); z-index: 999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box;"
+    aria-hidden="true">
+    <div class="modal-card"
+      style="width: 100%; max-width: 480px; background: #ffffff; border-radius: var(--radius-lg); box-shadow: 0 25px 50px rgba(0,0,0,0.25); overflow: hidden;">
+      <div
+        style="padding: 1.25rem 1.5rem; background: #064e3b; color: #ffffff; display: flex; justify-content: space-between; align-items: center;">
         <div style="display: flex; align-items: center; gap: 8px;">
-          <div style="width: 32px; height: 32px; border-radius: 8px; background: #059669; display: flex; align-items: center; justify-content: center;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <div
+            style="width: 32px; height: 32px; border-radius: 8px; background: #059669; display: flex; align-items: center; justify-content: center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
           </div>
           <div>
             <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Đổi Mật Khẩu Cá Nhân</h3>
             <span style="font-size: 0.75rem; color: #a7f3d0;">Cập nhật trực tiếp lên Google Sheets</span>
           </div>
         </div>
-        <button type="button" class="btn-close-modal" id="btnCloseChangePassModal" style="background: none; border: none; font-size: 1.4rem; color: #a7f3d0; cursor: pointer;">✕</button>
+        <button type="button" class="btn-close-modal" id="btnCloseChangePassModal"
+          style="background: none; border: none; font-size: 1.4rem; color: #a7f3d0; cursor: pointer;">✕</button>
       </div>
 
       <div style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
         <div class="form-group" style="margin: 0;">
           <label class="form-label required" for="inputStudentOldPassword">Mật khẩu hiện tại</label>
           <div class="password-input-wrap">
-            <input type="password" id="inputStudentOldPassword" class="form-input" placeholder="Nhập mật khẩu bạn đang dùng..." required autocomplete="current-password">
+            <input type="password" id="inputStudentOldPassword" class="form-input"
+              placeholder="Nhập mật khẩu bạn đang dùng..." required autocomplete="current-password">
             <button type="button" class="btn-toggle-eye" data-target="inputStudentOldPassword" title="Hiện/Ẩn mật khẩu">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
             </button>
           </div>
         </div>
@@ -433,9 +512,13 @@
         <div class="form-group" style="margin: 0;">
           <label class="form-label required" for="inputStudentNewPassword">Mật khẩu mới</label>
           <div class="password-input-wrap">
-            <input type="password" id="inputStudentNewPassword" class="form-input" placeholder="Tối thiểu 3 ký tự..." required autocomplete="new-password">
+            <input type="password" id="inputStudentNewPassword" class="form-input" placeholder="Tối thiểu 3 ký tự..."
+              required autocomplete="new-password">
             <button type="button" class="btn-toggle-eye" data-target="inputStudentNewPassword" title="Hiện/Ẩn mật khẩu">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
             </button>
           </div>
         </div>
@@ -443,21 +526,33 @@
         <div class="form-group" style="margin: 0;">
           <label class="form-label required" for="inputStudentConfirmNewPassword">Nhập lại mật khẩu mới</label>
           <div class="password-input-wrap">
-            <input type="password" id="inputStudentConfirmNewPassword" class="form-input" placeholder="Xác nhận lại mật khẩu mới..." required autocomplete="new-password">
-            <button type="button" class="btn-toggle-eye" data-target="inputStudentConfirmNewPassword" title="Hiện/Ẩn mật khẩu">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <input type="password" id="inputStudentConfirmNewPassword" class="form-input"
+              placeholder="Xác nhận lại mật khẩu mới..." required autocomplete="new-password">
+            <button type="button" class="btn-toggle-eye" data-target="inputStudentConfirmNewPassword"
+              title="Hiện/Ẩn mật khẩu">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
             </button>
           </div>
         </div>
 
-        <div id="studentPwdAlertBox" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.825rem; font-weight: 600;"></div>
+        <div id="studentPwdAlertBox"
+          style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 0.65rem 0.85rem; border-radius: 8px; font-size: 0.825rem; font-weight: 600;">
+        </div>
       </div>
 
-      <div class="modal-footer" style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1.5px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.75rem;">
-        <button type="button" class="btn-cancel" id="btnCancelStudentChangePwd" style="padding: 0.55rem 1.25rem; font-size: 0.88rem; font-weight: 600; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer;">Hủy</button>
-        <button type="button" id="btnSaveStudentPassword" style="padding: 0.55rem 1.35rem; font-size: 0.88rem; font-weight: 700; border-radius: 8px; background: linear-gradient(135deg, #059669, #047857); color: #ffffff; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(5,150,105,0.25);">
+      <div class="modal-footer"
+        style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1.5px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" class="btn-cancel" id="btnCancelStudentChangePwd"
+          style="padding: 0.55rem 1.25rem; font-size: 0.88rem; font-weight: 600; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer;">Hủy</button>
+        <button type="button" id="btnSaveStudentPassword"
+          style="padding: 0.55rem 1.35rem; font-size: 0.88rem; font-weight: 700; border-radius: 8px; background: linear-gradient(135deg, #059669, #047857); color: #ffffff; border: none; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(5,150,105,0.25);">
           <span>Lưu Mật Khẩu Mới</span>
-          <div class="save-pwd-spinner" style="display: none; width: 14px; height: 14px; border: 2px solid #ffffff; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite;"></div>
+          <div class="save-pwd-spinner"
+            style="display: none; width: 14px; height: 14px; border: 2px solid #ffffff; border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite;">
+          </div>
         </button>
       </div>
     </div>
@@ -466,31 +561,47 @@
   <!-- ====================================================================
        MODAL CẢNH BÁO BẮT BUỘC HOÀN THÀNH TẤT CẢ CÂU HỎI TRƯỚC KHI NỘP BÀI
        ==================================================================== -->
-  <div class="modal-backdrop" id="modalIncompleteExam" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box;" aria-hidden="true">
-    <div class="modal-card" style="width: 100%; max-width: 520px; background: #ffffff; border-radius: 16px; box-shadow: 0 25px 60px rgba(0,0,0,0.35); overflow: hidden; display: flex; flex-direction: column; max-height: 88vh;">
-      
+  <div class="modal-backdrop" id="modalIncompleteExam"
+    style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box;"
+    aria-hidden="true">
+    <div class="modal-card"
+      style="width: 100%; max-width: 520px; background: #ffffff; border-radius: 16px; box-shadow: 0 25px 60px rgba(0,0,0,0.35); overflow: hidden; display: flex; flex-direction: column; max-height: 88vh;">
+
       <!-- Header cảnh báo nổi bật -->
-      <div style="padding: 1.25rem 1.5rem; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: #ffffff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1.5px solid rgba(255,255,255,0.15);">
+      <div
+        style="padding: 1.25rem 1.5rem; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: #ffffff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1.5px solid rgba(255,255,255,0.15);">
         <div style="display: flex; align-items: center; gap: 12px;">
-          <div style="width: 42px; height: 42px; border-radius: 12px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);">
+          <div
+            style="width: 42px; height: 42px; border-radius: 12px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);">
             ⚠️
           </div>
           <div>
-            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #ffffff; letter-spacing: -0.01em;">CHƯA THỂ NỘP BÀI THI!</h3>
-            <span style="font-size: 0.8rem; opacity: 0.95; font-weight: 500;">Quy định: Bắt buộc hoàn thành tất cả các câu hỏi</span>
+            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #ffffff; letter-spacing: -0.01em;">CHƯA
+              THỂ NỘP BÀI THI!</h3>
+            <span style="font-size: 0.8rem; opacity: 0.95; font-weight: 500;">Quy định: Bắt buộc hoàn thành tất cả các
+              câu hỏi</span>
           </div>
         </div>
-        <button type="button" class="btn-close-modal" id="btnCloseIncompleteModal" onclick="closeIncompleteExamModal()" style="background: rgba(255,255,255,0.2); border: none; font-size: 1.2rem; color: #ffffff; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: all 0.2s;">✕</button>
+        <button type="button" class="btn-close-modal" id="btnCloseIncompleteModal" onclick="closeIncompleteExamModal()"
+          style="background: rgba(255,255,255,0.2); border: none; font-size: 1.2rem; color: #ffffff; cursor: pointer; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; transition: all 0.2s;">✕</button>
       </div>
 
       <!-- Nội dung danh sách câu chưa làm -->
       <div style="padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; background: #f8fafc;">
-        <div style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+        <div
+          style="background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
           <div style="display: flex; align-items: center; gap: 8px;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            <span style="font-size: 0.88rem; font-weight: 700; color: #991b1b;">Bạn vẫn còn các câu chưa hoàn thành:</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+            <span style="font-size: 0.88rem; font-weight: 700; color: #991b1b;">Bạn vẫn còn các câu chưa hoàn
+              thành:</span>
           </div>
-          <span id="incompleteModalBadge" style="background: #dc2626; color: #ffffff; font-weight: 800; font-size: 0.82rem; padding: 3px 10px; border-radius: 20px; white-space: nowrap;">0 câu</span>
+          <span id="incompleteModalBadge"
+            style="background: #dc2626; color: #ffffff; font-weight: 800; font-size: 0.82rem; padding: 3px 10px; border-radius: 20px; white-space: nowrap;">0
+            câu</span>
         </div>
 
         <p style="margin: 0 0 0.75rem; font-size: 0.82rem; color: #64748b; font-weight: 600;">
@@ -504,10 +615,14 @@
       </div>
 
       <!-- Footer chỉ có nút quay lại làm bài -->
-      <div class="modal-footer" style="padding: 1rem 1.5rem; background: #ffffff; border-top: 1.5px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+      <div class="modal-footer"
+        style="padding: 1rem 1.5rem; background: #ffffff; border-top: 1.5px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
         <span style="font-size: 0.8rem; color: #64748b; font-style: italic;">Làm xong hết để mở quyền nộp bài</span>
-        <button type="button" id="btnResumeExamFromModal" onclick="closeIncompleteExamModalAndResume()" style="padding: 0.65rem 1.5rem; font-size: 0.92rem; font-weight: 800; border-radius: 10px; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(37,99,235,0.35); transition: transform 0.15s ease;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+        <button type="button" id="btnResumeExamFromModal" onclick="closeIncompleteExamModalAndResume()"
+          style="padding: 0.65rem 1.5rem; font-size: 0.92rem; font-weight: 800; border-radius: 10px; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #ffffff; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(37,99,235,0.35); transition: transform 0.15s ease;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
           <span>Quay Lại Làm Bài</span>
         </button>
       </div>
@@ -518,24 +633,33 @@
   <!-- ====================================================================
        MODAL XÁC NHẬN NỘP BÀI THI (GIỮ NGUYÊN TOÀN MÀN HÌNH KHÔNG THU NHỎ)
        ==================================================================== -->
-  <div class="modal-backdrop-custom" id="modalConfirmSubmitExam" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 9999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box;" aria-hidden="true">
-    <div class="modal-card" style="width: 100%; max-width: 490px; background: #ffffff; border-radius: 20px; box-shadow: 0 25px 60px rgba(0,0,0,0.35); overflow: hidden; display: flex; flex-direction: column; text-align: center;">
-      
+  <div class="modal-backdrop-custom" id="modalConfirmSubmitExam"
+    style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 9999999; align-items: center; justify-content: center; padding: 1.25rem; box-sizing: border-box;"
+    aria-hidden="true">
+    <div class="modal-card"
+      style="width: 100%; max-width: 490px; background: #ffffff; border-radius: 20px; box-shadow: 0 25px 60px rgba(0,0,0,0.35); overflow: hidden; display: flex; flex-direction: column; text-align: center;">
+
       <!-- Header -->
-      <div style="padding: 1.5rem 1.5rem 1.15rem; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-bottom: 1.5px solid #bbf7d0; display: flex; flex-direction: column; align-items: center;">
-        <div style="width: 58px; height: 58px; border-radius: 18px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.85rem; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); margin-bottom: 0.75rem;">
+      <div
+        style="padding: 1.5rem 1.5rem 1.15rem; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-bottom: 1.5px solid #bbf7d0; display: flex; flex-direction: column; align-items: center;">
+        <div
+          style="width: 58px; height: 58px; border-radius: 18px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.85rem; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); margin-bottom: 0.75rem;">
           🚀
         </div>
-        <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #065f46; letter-spacing: -0.01em;">XÁC NHẬN NỘP BÀI THI</h3>
-        <p style="margin: 0.35rem 0 0; font-size: 0.86rem; color: #047857; font-weight: 600;" id="confirmSubmitExamSubtitle">
+        <h3 style="margin: 0; font-size: 1.25rem; font-weight: 800; color: #065f46; letter-spacing: -0.01em;">XÁC NHẬN
+          NỘP BÀI THI</h3>
+        <p style="margin: 0.35rem 0 0; font-size: 0.86rem; color: #047857; font-weight: 600;"
+          id="confirmSubmitExamSubtitle">
           Bạn đã hoàn thành đầy đủ tất cả câu hỏi!
         </p>
       </div>
 
       <!-- Nội dung chi tiết & Lưu ý -->
       <div style="padding: 1.25rem 1.5rem; background: #ffffff;">
-        <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 1rem; text-align: left;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.86rem;">
+        <div
+          style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 1rem; text-align: left;">
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.86rem;">
             <span style="color: #64748b; font-weight: 600;">Tiến độ hoàn thành:</span>
             <strong style="color: #059669; font-weight: 800;" id="confirmSubmitStatsText">100% đầy đủ</strong>
           </div>
@@ -545,19 +669,26 @@
           </div>
         </div>
 
-        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 0.85rem 1rem; text-align: left; font-size: 0.82rem; color: #92400e; line-height: 1.5;">
-          ⚠️ <strong>Lưu ý quan trọng:</strong> Sau khi xác nhận nộp bài, bạn sẽ không thể chỉnh sửa đáp án nữa. Toàn bộ kết quả bài thi sẽ được lưu tự động lên hệ thống.
+        <div
+          style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 0.85rem 1rem; text-align: left; font-size: 0.82rem; color: #92400e; line-height: 1.5;">
+          ⚠️ <strong>Lưu ý quan trọng:</strong> Sau khi xác nhận nộp bài, bạn sẽ không thể chỉnh sửa đáp án nữa. Toàn bộ
+          kết quả bài thi sẽ được lưu tự động lên hệ thống.
         </div>
       </div>
 
       <!-- Footer Buttons -->
-      <div class="modal-footer" style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1.5px solid #e2e8f0; display: flex; gap: 10px; justify-content: center; align-items: center;">
-        <button type="button" id="btnCancelSubmitExam" style="flex: 1; padding: 0.75rem 1rem; font-size: 0.9rem; font-weight: 700; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.2s;">
+      <div class="modal-footer"
+        style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1.5px solid #e2e8f0; display: flex; gap: 10px; justify-content: center; align-items: center;">
+        <button type="button" id="btnCancelSubmitExam"
+          style="flex: 1; padding: 0.75rem 1rem; font-size: 0.9rem; font-weight: 700; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer; transition: all 0.2s;">
           ← Hủy, Làm Tiếp
         </button>
-        <button type="button" id="btnConfirmSubmitExamFinal" style="flex: 1.3; padding: 0.75rem 1.25rem; font-size: 0.92rem; font-weight: 800; border-radius: 10px; border: none; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); transition: all 0.2s;">
+        <button type="button" id="btnConfirmSubmitExamFinal"
+          style="flex: 1.3; padding: 0.75rem 1.25rem; font-size: 0.92rem; font-weight: 800; border-radius: 10px; border: none; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); transition: all 0.2s;">
           <span>Nộp Bài Ngay</span>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
         </button>
       </div>
 
@@ -593,20 +724,30 @@
           </div>
           <div class="proctoring-meta-item">
             <span class="meta-label">Chế độ giám sát:</span>
-            <strong class="meta-value text-primary-theme">Toàn màn hình (<span id="startExamAllowedViolations">5</span> lần nhắc)</strong>
+            <strong class="meta-value text-primary-theme">Toàn màn hình (<span id="startExamAllowedViolations">5</span>
+              lần nhắc)</strong>
           </div>
         </div>
 
         <div class="proctoring-rules-box">
           <h4 class="rules-box-title">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
             LƯU Ý QUAN TRỌNG KHI BẮT ĐẦU LÀM BÀI:
           </h4>
           <ul class="rules-list">
-            <li>Khi bấm nút bắt đầu, bài thi sẽ <strong>tự động chuyển sang chế độ Toàn Màn Hình (Full Screen)</strong> và tính giờ làm bài.</li>
-            <li>Thí sinh tập trung làm bài, <strong>không thu nhỏ màn hình</strong>, không mở tab khác hoặc chuyển ứng dụng ngoài.</li>
-            <li>Hệ thống cho phép nhắc nhở tối đa <strong id="startExamRulesMax">5</strong> lần nếu thí sinh vô tình rời màn hình.</li>
-            <li>Nếu vượt quá số lần nhắc nhở (đến lần thứ <strong id="startExamRulesNext">6</strong>), hệ thống sẽ <strong>tự động thu và nộp bài thi</strong> để đảm bảo tính công bằng.</li>
+            <li>Khi bấm nút bắt đầu, bài thi sẽ <strong>tự động chuyển sang chế độ Toàn Màn Hình (Full Screen)</strong>
+              và tính giờ làm bài.</li>
+            <li>Thí sinh tập trung làm bài, <strong>không thu nhỏ màn hình</strong>, không mở tab khác hoặc chuyển ứng
+              dụng ngoài.</li>
+            <li>Hệ thống cho phép nhắc nhở tối đa <strong id="startExamRulesMax">5</strong> lần nếu thí sinh vô tình rời
+              màn hình.</li>
+            <li>Nếu vượt quá số lần nhắc nhở (đến lần thứ <strong id="startExamRulesNext">6</strong>), hệ thống sẽ
+              <strong>tự động thu và nộp bài thi</strong> để đảm bảo tính công bằng.
+            </li>
           </ul>
         </div>
       </div>
@@ -616,7 +757,9 @@
           <span>Quay Lại</span>
         </button>
         <button type="button" class="btn-confirm-start-exam" id="btnConfirmStartExam">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+          </svg>
           <span>Sẵn Sàng - Bật Toàn Màn Hình &amp; Bắt Đầu</span>
         </button>
       </div>
@@ -634,7 +777,8 @@
 
       <h3 class="violation-title">CẢNH BÁO VI PHẠM QUY CHẾ PHÒNG THI!</h3>
       <p class="violation-subtitle">
-        Hệ thống phát hiện bạn vừa rời khỏi màn hình thi (<span id="violationReasonText">thoát toàn màn hình hoặc chuyển tab</span>).
+        Hệ thống phát hiện bạn vừa rời khỏi màn hình thi (<span id="violationReasonText">thoát toàn màn hình hoặc chuyển
+          tab</span>).
       </p>
 
       <div class="violation-counter-card">
@@ -648,11 +792,15 @@
       </div>
 
       <div class="violation-alert-msg" id="violationAlertMsg">
-        ⚠️ <strong>Chú ý:</strong> Nếu tiếp tục vi phạm quá <span id="violationAlertMaxText">5</span> lần (đến lần thứ <span id="violationAlertNextText" class="text-danger">6</span>), hệ thống sẽ <strong>TỰ ĐỘNG THU & NỘP BÀI THI CỦA BẠN NGAY LẬP TỨC</strong>!
+        ⚠️ <strong>Chú ý:</strong> Nếu tiếp tục vi phạm quá <span id="violationAlertMaxText">5</span> lần (đến lần thứ
+        <span id="violationAlertNextText" class="text-danger">6</span>), hệ thống sẽ <strong>TỰ ĐỘNG THU & NỘP BÀI THI
+          CỦA BẠN NGAY LẬP TỨC</strong>!
       </div>
 
       <button type="button" class="btn-resume-fullscreen-exam" id="btnResumeFullscreenExam">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+        </svg>
         <span>Bật Lại Toàn Màn Hình & Tiếp Tục Làm Bài</span>
       </button>
     </div>
@@ -666,7 +814,8 @@
   <!-- Background Music (Love Story, Sealed With a Kiss & Woman in Love 30%) -->
   <script src="js/bg_music.js?v=2.6"></script>
   <!-- JavaScript logic Student -->
-  <script src="js/student.js?v=6.8"></script>
+  <script src="js/student.js?v=6.9"></script>
 
 </body>
+
 </html>

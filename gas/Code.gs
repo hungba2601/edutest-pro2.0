@@ -4397,6 +4397,8 @@ function handleSubmitExam(payload) {
     ]);
   }
 
+  SpreadsheetApp.flush();
+
   const choXemDiem = (originalExamData.choXemDiem !== false);
   const cheDoThi = originalExamData.cheDoThi || (choXemLaiBai === false ? "chinh_thuc" : "on_tap");
   const isChinhThuc = (cheDoThi === "chinh_thuc");

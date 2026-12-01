@@ -373,11 +373,11 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Nút quay về danh sách sau khi xem kết quả
+  // Nút quay về danh sách sau khi xem kết quả (Cập nhật tức thì trạng thái Đã thi / Đã ôn luyện không cần chờ load lại trang)
   const btnHome = document.getElementById("btnBackToHome");
   if (btnHome) {
     btnHome.addEventListener("click", () => {
-      window.location.reload();
+      returnToStudentExamList();
     });
   }
 
@@ -1580,8 +1580,10 @@ function enterExamRoom(exam) {
   const isAllowReview = isReviewAllowedCheck(exam);
   const isAllowScore = (exam.choXemDiem !== false);
 
-  // CHẶN KHÔNG CHO VÀO PHÒNG THI NẾU ĐÃ LÀM BÀI THI CHÍNH THỨC
-  if (isOfficial && exam.daLam) {
+  // CHẶN KHÔNG CHO VÀO PHÒNG THI NẾU ĐÃ LÀM BÀI THI CHÍNH THỨC (Kiểm tra cả bản mới nhất trong availableExams)
+  const matchedInList = Array.isArray(availableExams) ? availableExams.find(e => e.maDe === exam.maDe) : null;
+  const effectiveDone = !!(exam.daLam || matchedInList?.daLam);
+  if (isOfficial && effectiveDone) {
     alert(`⚠️ BẠN ĐÃ HOÀN THÀNH BÀI THI NÀY RỒI!\n\nBài kiểm tra: "${exam.tenKyThi}" là kỳ thi chính thức (chỉ được làm 1 lần duy nhất).\nĐiểm số đã được ghi nhận. Bạn không thể vào làm lại.`);
     return;
   }
@@ -2964,6 +2966,16 @@ async function submitStudentExam(isAutoTimeout = false, isAutoViolation = false,
           choXemDiem: activeExam.choXemDiem,
           cauHinhDiemDungSai: activeExam.cauHinhDiemDungSai
         });
+
+        markExamSubmittedInClientState(activeExam.maDe, {
+          diemCu: resolvedScore,
+          diemTN: resolvedScore,
+          tongDiem: resolvedScore,
+          soCauDungSaiCu: result.soCauDungSai || localGraded.soCauDungSai,
+          thoiGianNopCu: result.thoiGianNop || new Date().toLocaleString("vi-VN"),
+          chiTietKetQua: detailsList,
+          baiLamTuLuan: result.baiLamTuLuan || localGraded.baiLamTuLuan || []
+        });
       }
 
       showExamResultScreen(result);
@@ -3023,6 +3035,16 @@ async function submitStudentExam(isAutoTimeout = false, isAutoViolation = false,
           choXemDiem: activeExam.choXemDiem,
           cauHinhDiemDungSai: activeExam.cauHinhDiemDungSai
         });
+
+        markExamSubmittedInClientState(activeExam.maDe, {
+          diemCu: resolvedScore,
+          diemTN: resolvedScore,
+          tongDiem: resolvedScore,
+          soCauDungSaiCu: confirmedResult.soCauDungSai,
+          thoiGianNopCu: confirmedResult.thoiGianNop,
+          chiTietKetQua: localGraded.detailedResults,
+          baiLamTuLuan: confirmedResult.baiLamTuLuan || []
+        });
       }
 
       showExamResultScreen(confirmedResult);
@@ -3076,6 +3098,16 @@ async function submitStudentExam(isAutoTimeout = false, isAutoViolation = false,
           choXemDiem: activeExam.choXemDiem,
           cauHinhDiemDungSai: activeExam.cauHinhDiemDungSai
         });
+
+        markExamSubmittedInClientState(activeExam.maDe, {
+          diemCu: localGraded.diemTracNghiem,
+          diemTN: localGraded.diemTracNghiem,
+          tongDiem: localGraded.diemTracNghiem,
+          soCauDungSaiCu: confirmedResult.soCauDungSai,
+          thoiGianNopCu: confirmedResult.thoiGianNop,
+          chiTietKetQua: localGraded.detailedResults,
+          baiLamTuLuan: confirmedResult.baiLamTuLuan || []
+        });
       }
 
       showExamResultScreen(confirmedResult);
@@ -3096,6 +3128,41 @@ async function submitStudentExam(isAutoTimeout = false, isAutoViolation = false,
     try {
       const localResult = gradeExamLocally(activeExam, studentAnswers);
       lastExamResult = localResult;
+      if (activeExam) {
+        activeExam.daLam = true;
+        activeExam.diemCu = localResult.diemTracNghiem;
+        const submitTimeNow = new Date().toLocaleString("vi-VN");
+        saveLocalSubmittedExam(currentStudent.username, activeExam.maDe, {
+          daLam: true,
+          cheDoThi: isOfficialExamCheck(activeExam) ? "chinh_thuc" : "on_tap",
+          diemCu: localResult.diemTracNghiem,
+          diemTong: localResult.diemTracNghiem,
+          diemTracNghiem: localResult.diemTracNghiem,
+          tongDiemTracNghiem: localResult.tongDiemTracNghiem,
+          soCauDung: localResult.soCauDung,
+          tongSoCau: localResult.tongSoCau,
+          soCauDungSai: localResult.soCauDungSai,
+          thoiGianNopCu: submitTimeNow,
+          studentAnswers: { ...studentAnswers },
+          studentEssayAnswers: { ...studentEssayAnswers },
+          chiTietKetQua: localResult.chiTietKetQua || [],
+          cauHoi: activeExam.cauHoi || [],
+          tuLuan: activeExam.tuLuan || {},
+          tenKyThi: activeExam.tenKyThi,
+          thoiGian: activeExam.thoiGian,
+          choXemDiem: activeExam.choXemDiem,
+          cauHinhDiemDungSai: activeExam.cauHinhDiemDungSai
+        });
+        markExamSubmittedInClientState(activeExam.maDe, {
+          diemCu: localResult.diemTracNghiem,
+          diemTN: localResult.diemTracNghiem,
+          tongDiem: localResult.diemTracNghiem,
+          soCauDungSaiCu: localResult.soCauDungSai,
+          thoiGianNopCu: submitTimeNow,
+          chiTietKetQua: localResult.chiTietKetQua || [],
+          baiLamTuLuan: localResult.baiLamTuLuan || []
+        });
+      }
       showExamResultScreen(localResult);
       showToast("Ghi nhận điểm thi", "Mạng gián đoạn hoặc máy chủ phản hồi chậm. Kết quả bài làm đã được ghi nhận an toàn trên máy của bạn!", "warning", 8000);
     } catch (localErr) {
@@ -3111,6 +3178,89 @@ async function submitStudentExam(isAutoTimeout = false, isAutoViolation = false,
       if (btnSubmitExam) btnSubmitExam.disabled = false;
     }
   }
+}
+
+/**
+ * Cập nhật ngay lập tức trạng thái ĐÃ THI / ĐÃ ÔN LUYỆN trong bộ nhớ phiên và cache danh sách đề thi
+ * để khi học sinh quay lại màn hình chính (hoặc F5), đề thi hiển thị trạng thái mới ngay ở 0ms và khóa làm lại.
+ */
+function markExamSubmittedInClientState(maDe, submittedInfo = {}) {
+  if (!maDe) return;
+  const nowStr = submittedInfo.thoiGianNopCu || new Date().toLocaleString("vi-VN");
+
+  if (Array.isArray(availableExams) && availableExams.length > 0) {
+    availableExams = availableExams.map(ex => {
+      if (!ex || ex.maDe !== maDe) return ex;
+      return {
+        ...ex,
+        daLam: true,
+        diemCu: (submittedInfo.diemCu !== undefined && submittedInfo.diemCu !== null) ? submittedInfo.diemCu : ex.diemCu,
+        diemTN: (submittedInfo.diemTN !== undefined && submittedInfo.diemTN !== null) ? submittedInfo.diemTN : ex.diemTN,
+        diemTL: (submittedInfo.diemTL !== undefined) ? submittedInfo.diemTL : ex.diemTL,
+        diemTLN: (submittedInfo.diemTLN !== undefined) ? submittedInfo.diemTLN : ex.diemTLN,
+        tongDiem: (submittedInfo.tongDiem !== undefined && submittedInfo.tongDiem !== null) ? submittedInfo.tongDiem : ex.tongDiem,
+        soCauDungSaiCu: submittedInfo.soCauDungSaiCu || ex.soCauDungSaiCu,
+        thoiGianNopCu: nowStr,
+        chiTietKetQua: submittedInfo.chiTietKetQua || ex.chiTietKetQua,
+        baiLamTuLuan: submittedInfo.baiLamTuLuan || ex.baiLamTuLuan
+      };
+    });
+
+    try {
+      const cacheKey = "EduTest_CachedAvailableExams_" + (currentStudent?.username || "").trim().toUpperCase();
+      localStorage.setItem(cacheKey, JSON.stringify(availableExams));
+    } catch (eCache) {}
+
+    const listView = document.getElementById("viewExamList");
+    if (listView && listView.style.display !== "none") {
+      renderExamList(availableExams);
+    }
+  }
+}
+
+/**
+ * Đưa học sinh từ màn hình kết quả / phòng thi trở về màn hình chính và cập nhật thẻ đề thi ngay lập tức
+ */
+function returnToStudentExamList() {
+  try {
+    if (typeof timerInterval !== "undefined" && timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    if (typeof stopProctoringListeners === "function") {
+      stopProctoringListeners();
+    }
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  } catch (eClean) {}
+
+  isSubmittingExam = false;
+  activeExam = null;
+
+  const btnSubmit = document.getElementById("btnSubmitExam");
+  if (btnSubmit) {
+    btnSubmit.disabled = false;
+    btnSubmit.innerHTML = `<span>Nộp Bài</span>`;
+  }
+
+  const resView = document.getElementById("viewExamResult");
+  const roomView = document.getElementById("viewExamRoom");
+  const listView = document.getElementById("viewExamList");
+  if (resView) resView.style.display = "none";
+  if (roomView) roomView.style.display = "none";
+  if (listView) listView.style.display = "block";
+
+  window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+
+  if (Array.isArray(availableExams) && availableExams.length > 0) {
+    renderExamList(availableExams);
+  }
+
+  // Đồng bộ ngầm lại từ Google Sheets để cập nhật mọi thay đổi mới nhất
+  loadAvailableExams();
 }
 
 // ============================================================================
