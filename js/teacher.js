@@ -598,6 +598,39 @@ function syncAllPreviewInputsToState() {
       if (leftTx && leftTx.value !== cleanText) leftTx.value = cleanText;
     }
   });
+
+  // 5. Đồng bộ đáp án câu Trả lời ngắn và điểm từng câu (nếu người dùng chưa rời ô input)
+  document.querySelectorAll(".q-sa-answer-input").forEach(inp => {
+    const qIdx = parseInt(inp.dataset.qidx);
+    if (!isNaN(qIdx) && typeof parsedQuestions !== "undefined" && parsedQuestions[qIdx]) {
+      parsedQuestions[qIdx].dapAnDung = String(inp.value || "").trim();
+    }
+  });
+
+  document.querySelectorAll(".q-points-input").forEach(inp => {
+    const idx = parseInt(inp.dataset.index);
+    const val = parseFloat(String(inp.value || "").replace(",", "."));
+    if (!isNaN(idx) && typeof parsedQuestions !== "undefined" && parsedQuestions[idx] && !isNaN(val) && val > 0) {
+      parsedQuestions[idx].diem = Math.round(val * 100) / 100;
+    }
+  });
+
+  document.querySelectorAll(".q-essay-points-input").forEach(inp => {
+    const eqIdx = parseInt(inp.dataset.index);
+    const val = parseFloat(String(inp.value || "").replace(",", "."));
+    if (!isNaN(eqIdx) && typeof parsedEssayQuestions !== "undefined" && parsedEssayQuestions[eqIdx] && !isNaN(val) && val > 0) {
+      parsedEssayQuestions[eqIdx].diem = Math.round(val * 100) / 100;
+    }
+  });
+
+  // 6. Nếu người dùng vừa sửa ô "Điểm tổng phần" mà chưa kịp bấm "Tự động chia điểm" / Enter -> Tự động chia luôn trước khi lưu!
+  document.querySelectorAll(".section-total-points-input").forEach(inp => {
+    const partType = inp.dataset.part;
+    const rawVal = parseFloat(String(inp.value || "").replace(",", "."));
+    if (inp.dataset.dirty === "1" && !isNaN(rawVal) && rawVal > 0 && typeof dividePointsForSection === "function") {
+      dividePointsForSection(partType, true);
+    }
+  });
 }
 
 // Cập nhật giao diện chuyển chế độ Xem lại bài
@@ -4828,8 +4861,18 @@ function attachPreviewEvents() {
     });
   });
 
-  // 9. Nhấn Enter trên ô nhập tổng điểm của từng phần để chia ngay
+  // 9. Tự động chia điểm ngay khi nhập xong Điểm tổng phần (khi nhấn Enter hoặc rời ô input)
   document.querySelectorAll(".section-total-points-input").forEach(inp => {
+    inp.addEventListener("input", () => {
+      inp.dataset.dirty = "1";
+    });
+    inp.addEventListener("change", () => {
+      const partType = inp.dataset.part;
+      const val = parseFloat(String(inp.value || "").replace(",", "."));
+      if (!isNaN(val) && val > 0) {
+        dividePointsForSection(partType);
+      }
+    });
     inp.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
@@ -4887,7 +4930,7 @@ function attachPreviewEvents() {
 /**
  * Tự động chia đều tổng điểm cho từng câu hỏi trong 1 phần cụ thể (Phần I, II, hoặc III)
  */
-function dividePointsForSection(partType) {
+function dividePointsForSection(partType, isSilent = false) {
   let targetQuestions = [];
   let inputElId = "";
   let partName = "";
@@ -4912,15 +4955,17 @@ function dividePointsForSection(partType) {
 
   const count = targetQuestions.length;
   if (count === 0) {
-    showToast("Không có câu hỏi", `Chưa có câu hỏi nào trong ${partName} để chia điểm!`, "warning", 3000);
+    if (!isSilent) showToast("Không có câu hỏi", `Chưa có câu hỏi nào trong ${partName} để chia điểm!`, "warning", 3000);
     return;
   }
 
   const inputEl = document.getElementById(inputElId);
-  let totalPartPoints = inputEl ? parseFloat(inputEl.value) : 0;
+  let totalPartPoints = inputEl ? parseFloat(String(inputEl.value || "").replace(",", ".")) : 0;
   if (isNaN(totalPartPoints) || totalPartPoints <= 0) {
-    showToast("Điểm không hợp lệ", "Vui lòng nhập tổng điểm phần lớn hơn 0 để chia đều!", "warning", 3000);
-    if (inputEl) inputEl.focus();
+    if (!isSilent) {
+      showToast("Điểm không hợp lệ", "Vui lòng nhập tổng điểm phần lớn hơn 0 để chia đều!", "warning", 3000);
+      if (inputEl) inputEl.focus();
+    }
     return;
   }
 
@@ -4948,17 +4993,22 @@ function dividePointsForSection(partType) {
   }
 
   const actualSum = Math.round(eachPoint * count * 100) / 100;
-  if (inputEl) inputEl.value = actualSum;
+  if (inputEl) {
+    inputEl.value = actualSum;
+    inputEl.dataset.dirty = "";
+  }
 
   updateStats();
   updateSectionPointsSum();
 
-  showToast(
-    `Đã chia đều điểm ${partType === "mc" ? "Phần I" : (partType === "tf" ? "Phần II" : (partType === "sa" ? "Trả lời ngắn" : "Tự luận"))}`,
-    `Đã chia đều ${actualSum} điểm cho ${count} câu (${eachPoint} đ/câu).`,
-    "success",
-    3500
-  );
+  if (!isSilent) {
+    showToast(
+      `Đã chia đều điểm ${partType === "mc" ? "Phần I" : (partType === "tf" ? "Phần II" : (partType === "sa" ? "Trả lời ngắn" : "Tự luận"))}`,
+      `Đã chia đều ${actualSum} điểm cho ${count} câu (${eachPoint} đ/câu).`,
+      "success",
+      3500
+    );
+  }
 }
 
 /**
