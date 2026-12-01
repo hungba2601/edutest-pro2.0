@@ -3417,81 +3417,102 @@ function handleDeleteStudentResult(payload) {
       return createJsonResponse({ success: false, message: "Không tìm thấy Sheet DATA_KETQUA!" });
     }
 
+    ensureKetQuaSheetColumns(sheetKetQua);
+    const colMap = getKetQuaColMap(sheetKetQua);
+
     const usernameHS = String(payload.usernameHS || "").trim();
+    const hoTenParam = String(payload.hoTen || "").trim().toLowerCase();
+    const lopParam = String(payload.lop || "").trim().toUpperCase();
     const maDe = String(payload.maDe || "").trim();
     const thoiGianNop = String(payload.thoiGianNop || "").trim();
     const usernameGV = String(payload.usernameGV || "").trim().toLowerCase();
+    const deleteAll = (payload.deleteAllForStudent === true || payload.deleteAllForStudent === "true" || payload.deleteAllForStudent === "1" || !thoiGianNop);
 
-    if (!usernameHS || !maDe) {
+    if ((!usernameHS && !hoTenParam) || !maDe) {
       return createJsonResponse({ success: false, message: "Thiếu thông tin mã học sinh hoặc mã đề thi để xóa!" });
     }
 
     const dataKetQua = sheetKetQua.getDataRange().getValues();
     let deletedFromKetQua = false;
+    const cleanGv = s => String(s || "").trim().toLowerCase().replace(/^0+/, "");
 
-    // DATA_KETQUA: 0: TK HS | 1: Lớp | 2: Họ tên | 3: Ngày sinh | 4: Giới tính | 5: Trường
-    // 6: TG Đăng nhập | 7: Mã đề | 8: TK GV đề thi | 9: Điểm tổng | 10: Đúng/sai | 11: TG nộp | 12: Chi tiết
+    const matchStudentInRow = (rowHS, rowName, rowLop) => {
+      if (usernameHS && rowHS && isSameStudentAccount(rowHS, usernameHS)) return true;
+      if (hoTenParam && rowName && rowName === hoTenParam) {
+        if (!lopParam || !rowLop || rowLop === lopParam) return true;
+      }
+      return false;
+    };
+
+    // 1. Khớp theo colMap chuẩn (tránh lệch cột sau khi đã thêm Điểm TL, Điểm TL Ngắn, Tổng điểm)
     for (let i = dataKetQua.length - 1; i >= 1; i--) {
       const row = dataKetQua[i];
-      const rowHS = String(row[0] || "").trim();
-      const rowMaDe = String(row[7] || "").trim();
-      const rowGV = String(row[8] || "").trim().toLowerCase();
-      const rowThoiGianNop = formatDateValue(row[11]);
+      const rowHS = String(row[colMap.colHS] || "").trim();
+      const rowName = String(row[colMap.colHoTen] || "").trim().toLowerCase();
+      const rowLop = String(row[colMap.colLop] || "").trim().toUpperCase();
+      const rowMaDe = String(row[colMap.colMaDe] || "").trim();
+      const rowGV = String(row[colMap.colGV] || "").trim().toLowerCase();
+      const rowThoiGianNop = colMap.colThoiGianNop !== -1 ? formatDateValue(row[colMap.colThoiGianNop]) : "";
 
-      const isMatchHS = rowHS.toUpperCase() === usernameHS.toUpperCase();
+      const isMatchHS = matchStudentInRow(rowHS, rowName, rowLop);
       const isMatchMaDe = !maDe || rowMaDe.toUpperCase() === maDe.toUpperCase();
-      const cleanGv = s => String(s || "").trim().toLowerCase().replace(/^0+/, "");
       const isMatchGV = !usernameGV || usernameGV === "all" || rowGV === usernameGV || cleanGv(rowGV) === cleanGv(usernameGV);
-      const isMatchTime = !thoiGianNop || rowThoiGianNop === thoiGianNop || String(row[11]).includes(thoiGianNop);
+      const isMatchTime = deleteAll || !thoiGianNop || rowThoiGianNop === thoiGianNop || String(row[colMap.colThoiGianNop] || "").includes(thoiGianNop);
 
       if (isMatchHS && isMatchMaDe && isMatchGV && isMatchTime) {
         sheetKetQua.deleteRow(i + 1);
         deletedFromKetQua = true;
-        break; // Xóa 1 lần nộp bài cụ thể
+        if (!deleteAll) break;
       }
     }
 
-    // Nếu chưa tìm thấy với isMatchTime khắt khe, thử nới lỏng bỏ qua isMatchTime (vì 1 HS thường chỉ nộp 1 lần trong 1 đề thi)
+    // 2. Fallback bỏ qua thời gian nộp nếu lần 1 chưa khớp
     if (!deletedFromKetQua) {
-      for (let i = dataKetQua.length - 1; i >= 1; i--) {
-        const row = dataKetQua[i];
-        const rowHS = String(row[0] || "").trim();
-        const rowMaDe = String(row[7] || "").trim();
-        const rowGV = String(row[8] || "").trim().toLowerCase();
-        const cleanGv = s => String(s || "").trim().toLowerCase().replace(/^0+/, "");
+      const kqAfter = sheetKetQua.getDataRange().getValues();
+      for (let i = kqAfter.length - 1; i >= 1; i--) {
+        const row = kqAfter[i];
+        const rowHS = String(row[colMap.colHS] || "").trim();
+        const rowName = String(row[colMap.colHoTen] || "").trim().toLowerCase();
+        const rowLop = String(row[colMap.colLop] || "").trim().toUpperCase();
+        const rowMaDe = String(row[colMap.colMaDe] || "").trim();
+        const rowGV = String(row[colMap.colGV] || "").trim().toLowerCase();
 
-        const isMatchHS = rowHS.toUpperCase() === usernameHS.toUpperCase();
+        const isMatchHS = matchStudentInRow(rowHS, rowName, rowLop);
         const isMatchMaDe = !maDe || rowMaDe.toUpperCase() === maDe.toUpperCase();
         const isMatchGV = !usernameGV || usernameGV === "all" || rowGV === usernameGV || cleanGv(rowGV) === cleanGv(usernameGV);
 
         if (isMatchHS && isMatchMaDe && isMatchGV) {
           sheetKetQua.deleteRow(i + 1);
           deletedFromKetQua = true;
-          break;
+          if (!deleteAll) break;
         }
       }
     }
 
-    // Xóa bản ghi tương ứng trong DATA_TULUAN nếu có
+    // 3. Xóa sạch bản ghi Tự Luận tương ứng trong DATA_TULUAN
     const sheetTuLuan = ss.getSheetByName(SHEETS.TULUAN);
     if (sheetTuLuan) {
       const dataTuLuan = sheetTuLuan.getDataRange().getValues();
       for (let i = dataTuLuan.length - 1; i >= 1; i--) {
         const row = dataTuLuan[i];
         const rowHS = String(row[0] || "").trim();
+        const rowLop = String(row[1] || "").trim().toUpperCase();
+        const rowName = String(row[2] || "").trim().toLowerCase();
         const rowMaDe = String(row[7] || "").trim();
         const rowThoiGianNop = formatDateValue(row[9]);
 
-        const isMatchHS = rowHS.toUpperCase() === usernameHS.toUpperCase();
+        const isMatchHS = matchStudentInRow(rowHS, rowName, rowLop);
         const isMatchMaDe = !maDe || rowMaDe.toUpperCase() === maDe.toUpperCase();
-        const isMatchTime = !thoiGianNop || rowThoiGianNop === thoiGianNop || String(row[9]).includes(thoiGianNop);
+        const isMatchTime = deleteAll || !thoiGianNop || rowThoiGianNop === thoiGianNop || String(row[9] || "").includes(thoiGianNop);
 
         if (isMatchHS && isMatchMaDe && isMatchTime) {
           sheetTuLuan.deleteRow(i + 1);
-          break;
+          if (!deleteAll) break;
         }
       }
     }
+
+    SpreadsheetApp.flush();
 
     if (deletedFromKetQua) {
       return createJsonResponse({

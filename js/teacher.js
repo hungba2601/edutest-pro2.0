@@ -8635,84 +8635,14 @@ function renderResultsTable(results, keepPage = false) {
       // 5. Gửi lệnh xóa lên Google Sheets máy chủ
       try {
         const subGv = item.subRecord?.usernameGV || item.subRecord?.tkGiaoVien || "";
-        const targetGvUser = subGv 
-          ? String(subGv).trim()
-          : ((isAdminRole() && adminActiveUsernameGV && adminActiveUsernameGV !== "ALL")
-              ? String(adminActiveUsernameGV).trim()
-              : (isAdminRole() ? "all" : String(currentTeacher?.username || "").trim()));
-
-        let targetUrl = (isAdminRole() && adminActiveApiUrl) 
-          ? adminActiveApiUrl 
-          : (getTeacherPersonalServerUrl() || API_URL || DEFAULT_GAS_API_URL);
-
-        if (isAdminRole() && subGv && Array.isArray(adminTeacherDirectory)) {
-          const tObj = adminTeacherDirectory.find(t => isSameTeacherAccount(t.username, subGv));
-          if (tObj && tObj.serverUrl && tObj.serverUrl.startsWith("https://script.google.com/macros/s/")) {
-            targetUrl = tObj.serverUrl;
-          }
-        }
-
-        const delPayload = {
-          action: "deleteStudentResult",
-          usernameGV: targetGvUser,
+        await sendDeleteStudentResultRequest({
           usernameHS: targetUser1 || targetUser2,
           hoTen: item.hoTen || subRec?.hoTen || "",
           lop: item.lop || subRec?.lop || "",
           maDe: targetMaDe && targetMaDe !== "--" ? targetMaDe : (item.maDe && item.maDe !== "--" ? item.maDe : ""),
           thoiGianNop: targetTime && targetTime !== "--" ? targetTime : (item.thoiGianNop && item.thoiGianNop !== "--" ? item.thoiGianNop : ""),
-          requesterRole: isAdminRole() ? "admin" : "teacher",
-          isBGH: false
-        };
-
-        let deleteSucceeded = false;
-        try {
-          const resp = await fetch(targetUrl, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(delPayload)
-          });
-          const text = await resp.text();
-          if (text && !text.trim().startsWith("<")) {
-            const res = JSON.parse(text);
-            if (res && res.success) deleteSucceeded = true;
-          }
-        } catch (postErr) {
-          console.warn("POST deleteStudentResult:", postErr);
-        }
-
-        if (!deleteSucceeded) {
-          try {
-            const qp = new URLSearchParams({
-              action: "deleteStudentResult",
-              usernameHS: delPayload.usernameHS,
-              maDe: delPayload.maDe,
-              thoiGianNop: delPayload.thoiGianNop,
-              usernameGV: delPayload.usernameGV,
-              requesterRole: delPayload.requesterRole,
-              _t: Date.now()
-            });
-            const getUrl = `${targetUrl}${targetUrl.includes("?") ? "&" : "?"}${qp.toString()}`;
-            const getResp = await fetch(getUrl);
-            const getText = await getResp.text();
-            if (getText && !getText.trim().startsWith("<")) {
-              const getRes = JSON.parse(getText);
-              if (getRes && getRes.success) deleteSucceeded = true;
-            }
-          } catch (eGet) {
-            console.warn("GET deleteStudentResult fallback:", eGet);
-          }
-        }
-
-        // Nếu là Admin và giáo viên có Sheet riêng, gửi thêm lệnh lên Sheet trung tâm để đảm bảo xóa sạch cả 2
-        if (isAdminRole() && targetUrl !== DEFAULT_GAS_API_URL) {
-          try {
-            fetch(DEFAULT_GAS_API_URL, {
-              method: "POST",
-              headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify({ ...delPayload, usernameGV: "all" })
-            }).catch(() => {});
-          } catch (eHub) {}
-        }
+          deleteAllForStudent: false
+        }, subGv);
 
         // TUYỆT ĐỐI KHÔNG KHÔI PHỤC LẠI ĐIỂM CŨ!
         // Giữ nguyên trạng thái đã xóa trên giao diện để tránh việc xóa xong lại nhảy điểm ra
@@ -8740,6 +8670,94 @@ function renderResultsTable(results, keepPage = false) {
       'changeResultsPageSize'
     );
   });
+}
+
+/**
+ * Helper dùng chung để gửi yêu cầu xóa toàn bộ bài làm & điểm (TN, TL, Câu trả lời ngắn) của học sinh lên Google Sheets
+ */
+async function sendDeleteStudentResultRequest(basePayload, subGv) {
+  const targetGvUser = subGv
+    ? String(subGv).trim()
+    : ((isAdminRole() && adminActiveUsernameGV && adminActiveUsernameGV !== "ALL")
+        ? String(adminActiveUsernameGV).trim()
+        : (isAdminRole() ? "all" : String(currentTeacher?.username || "").trim()));
+
+  let targetUrl = (isAdminRole() && adminActiveApiUrl)
+    ? adminActiveApiUrl
+    : (getTeacherPersonalServerUrl() || API_URL || DEFAULT_GAS_API_URL);
+
+  if (isAdminRole() && subGv && Array.isArray(adminTeacherDirectory)) {
+    const tObj = adminTeacherDirectory.find(t => isSameTeacherAccount(t.username, subGv));
+    if (tObj && tObj.serverUrl && tObj.serverUrl.startsWith("https://script.google.com/macros/s/")) {
+      targetUrl = tObj.serverUrl;
+    }
+  }
+
+  const delPayload = {
+    action: "deleteStudentResult",
+    usernameGV: targetGvUser,
+    usernameHS: basePayload.usernameHS || "",
+    hoTen: basePayload.hoTen || "",
+    lop: basePayload.lop || "",
+    maDe: basePayload.maDe || "",
+    thoiGianNop: basePayload.thoiGianNop || "",
+    deleteAllForStudent: !!basePayload.deleteAllForStudent,
+    requesterRole: isAdminRole() ? "admin" : "teacher",
+    isBGH: false
+  };
+
+  let deleteSucceeded = false;
+  try {
+    const resp = await fetch(targetUrl, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(delPayload)
+    });
+    const text = await resp.text();
+    if (text && !text.trim().startsWith("<")) {
+      const res = JSON.parse(text);
+      if (res && res.success) deleteSucceeded = true;
+    }
+  } catch (postErr) {
+    console.warn("POST deleteStudentResult:", postErr);
+  }
+
+  if (!deleteSucceeded) {
+    try {
+      const qp = new URLSearchParams({
+        action: "deleteStudentResult",
+        usernameHS: delPayload.usernameHS,
+        maDe: delPayload.maDe,
+        thoiGianNop: delPayload.thoiGianNop,
+        usernameGV: delPayload.usernameGV,
+        deleteAllForStudent: delPayload.deleteAllForStudent ? "1" : "0",
+        requesterRole: delPayload.requesterRole,
+        _t: Date.now()
+      });
+      const getUrl = `${targetUrl}${targetUrl.includes("?") ? "&" : "?"}${qp.toString()}`;
+      const getResp = await fetch(getUrl);
+      const getText = await getResp.text();
+      if (getText && !getText.trim().startsWith("<")) {
+        const getRes = JSON.parse(getText);
+        if (getRes && getRes.success) deleteSucceeded = true;
+      }
+    } catch (eGet) {
+      console.warn("GET deleteStudentResult fallback:", eGet);
+    }
+  }
+
+  // Nếu đang lưu ở Sheet cá nhân, gửi thêm lệnh lên Sheet trung tâm để đảm bảo xóa sạch cả 2
+  if (targetUrl !== DEFAULT_GAS_API_URL) {
+    try {
+      fetch(DEFAULT_GAS_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ ...delPayload, usernameGV: isAdminRole() ? "all" : delPayload.usernameGV })
+      }).catch(() => {});
+    } catch (eHub) {}
+  }
+
+  return deleteSucceeded;
 }
 
 // Tìm kiếm nhanh học sinh
@@ -10093,9 +10111,22 @@ function renderSummaryScoresTable(data) {
       }
     }
 
+    const isBGH = isBGHAccount();
     let actionBtn = '<span style="color: #94a3b8; font-size: 0.82rem;">Chưa thi</span>';
     if (row.isSubmitted) {
-      actionBtn = `<button type="button" class="btn-summary-view-detail" data-idx="${globalIdx}" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; font-weight: 700; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; cursor: pointer; color: #334155; transition: all 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">Xem bài</button>`;
+      const deleteSummaryBtnHtml = isBGH ? "" : `
+        <button type="button" class="btn-summary-delete-result" data-idx="${globalIdx}" title="Xóa toàn bộ điểm & bài làm (TN, TL, Câu trả lời ngắn) của học sinh này khỏi Google Sheets" style="display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 7px; border: 1.5px solid #fecaca; background: #fef2f2; color: #dc2626; cursor: pointer; transition: all 0.2s ease;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
+          </svg>
+        </button>
+      `;
+      actionBtn = `
+        <div style="display: inline-flex; align-items: center; justify-content: center; gap: 6px;">
+          <button type="button" class="btn-summary-view-detail" data-idx="${globalIdx}" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; font-weight: 700; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; cursor: pointer; color: #334155; transition: all 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">Xem bài</button>
+          ${deleteSummaryBtnHtml}
+        </div>
+      `;
     }
 
     html += `
@@ -10125,6 +10156,111 @@ function renderSummaryScoresTable(data) {
       const record = rowItem?.subRecord || rowItem;
       if (record && typeof openStudentDetailModal === "function") {
         openStudentDetailModal(record);
+      }
+    });
+  });
+
+  tbody.querySelectorAll(".btn-summary-delete-result").forEach(btn => {
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (isBGHAccount()) {
+        alert("Tài khoản Ban Giám Hiệu chỉ có quyền xem thống kê, không được phép xóa điểm!");
+        return;
+      }
+
+      const idx = parseInt(e.currentTarget.dataset.idx, 10);
+      const item = data[idx];
+      if (!item) return;
+
+      const maDeLabel = (item.maDe && item.maDe !== "--") ? ` - Mã đề: ${item.maDe}` : "";
+      if (!confirm(`⚠️ XÁC NHẬN XÓA TOÀN BỘ ĐIỂM & BÀI LÀM:\n\nBạn có chắc chắn muốn XÓA toàn bộ dữ liệu điểm và bài làm (Trắc nghiệm, Tự luận, Câu trả lời ngắn) của học sinh "${item.hoTen}" (${item.usernameHS || item.lop}${maDeLabel}) khỏi Google Sheets không?\n\nHọc sinh sẽ chuyển về trạng thái "Chưa thi" và có thể làm lại nếu đề đang Mở.`)) {
+        return;
+      }
+
+      const subRec = item.subRecord;
+      const targetUser1 = String(subRec?.usernameHS || "").trim().toUpperCase();
+      const targetUser2 = String(item.usernameHS || "").trim().toUpperCase();
+      const targetName = String(subRec?.hoTen || item.hoTen || "").trim().toLowerCase();
+      const targetClass = normalizeClassName(subRec?.lop || item.lop || "");
+      const targetMaDe = String(subRec?.maDe || item.maDe || "").trim().toUpperCase();
+      const targetTime = String(subRec?.thoiGianNop || item.thoiGianNop || "").trim();
+      const subGv = subRec?.usernameGV || subRec?.tkGiaoVien || "";
+
+      const filterOutDeletedRecord = (arr) => {
+        return (arr || []).filter(r => {
+          if (subRec && r === subRec) return false;
+          const rUser = String(r.usernameHS || "").trim().toUpperCase();
+          const rName = String(r.hoTen || "").trim().toLowerCase();
+          const rClass = normalizeClassName(r.lop || "");
+          const matchUser = (targetUser1 && rUser === targetUser1) || (targetUser2 && rUser === targetUser2);
+          const matchNameClass = (targetName && rName === targetName && (!targetClass || rClass === targetClass));
+          if (!matchUser && !matchNameClass) return true;
+          const rMaDe = String(r.maDe || "").trim().toUpperCase();
+          if (!targetMaDe || targetMaDe === "--" || !rMaDe || rMaDe === targetMaDe) {
+            return false;
+          }
+          return true;
+        });
+      };
+
+      // 1. Xóa khỏi bộ nhớ Tab Tổng hợp điểm & Tab Kết quả
+      summaryRawResultsList = filterOutDeletedRecord(summaryRawResultsList);
+      if (typeof currentRawResultsList !== "undefined") {
+        currentRawResultsList = filterOutDeletedRecord(currentRawResultsList);
+        currentResultsList = currentRawResultsList;
+      }
+
+      [summaryCurrentDisplayedList, currentDisplayedResultsList, lastFullResultsData].forEach(arr => {
+        if (!Array.isArray(arr)) return;
+        arr.forEach(d => {
+          if (!d) return;
+          const dUser = String(d.usernameHS || "").trim().toUpperCase();
+          const dName = String(d.hoTen || "").trim().toLowerCase();
+          const dClass = normalizeClassName(d.lop || "");
+          const matchUser = (d === item) || (targetUser2 && dUser === targetUser2) || (targetName && dName === targetName && (!targetClass || dClass === targetClass));
+          const dMaDe = String(d.maDe || "").trim().toUpperCase();
+          const matchDe = !targetMaDe || targetMaDe === "--" || !dMaDe || dMaDe === "--" || dMaDe === targetMaDe;
+          if (matchUser && matchDe) {
+            d.isSubmitted = false;
+            d.diemTN = "";
+            d.diemTLN = null;
+            d.diemTL = null;
+            d.tongDiem = "";
+            d.diemTong = "";
+            d.soCauDungSai = "";
+            d.thoiGianNop = "";
+            d.subRecord = null;
+            d.chiTietTraLoi = "[]";
+            d.baiLamTuLuan = [];
+          }
+        });
+      });
+
+      // 2. Render lại bảng Tổng Hợp Điểm & KPI ngay lập tức
+      applySummaryFiltersAndRender();
+      if (typeof applyResultsFilterAndRender === "function" && Array.isArray(currentRawResultsList)) {
+        try { computeAndRenderMetrics(currentDisplayedResultsList || []); } catch (eM) {}
+      }
+
+      showToast("Đang xóa điểm...", `Đang xóa toàn bộ dữ liệu bài làm (TN, TL, Câu trả lời ngắn) của ${item.hoTen}...`, "info", 2000);
+
+      // 3. Gửi lệnh xóa lên Google Sheets (Sheet GV & Sheet Trung tâm)
+      try {
+        await sendDeleteStudentResultRequest({
+          usernameHS: targetUser1 || targetUser2,
+          hoTen: item.hoTen || subRec?.hoTen || "",
+          lop: item.lop || subRec?.lop || "",
+          maDe: targetMaDe && targetMaDe !== "--" ? targetMaDe : (item.maDe && item.maDe !== "--" ? item.maDe : ""),
+          thoiGianNop: targetTime && targetTime !== "--" ? targetTime : (item.thoiGianNop && item.thoiGianNop !== "--" ? item.thoiGianNop : ""),
+          deleteAllForStudent: true
+        }, subGv);
+
+        showToast("Đã xóa toàn bộ điểm!", `Đã xóa sạch dữ liệu TN, TL và Câu trả lời ngắn của ${item.hoTen} khỏi Google Sheets!`, "success", 3500);
+      } catch (delErr) {
+        console.warn("Lỗi xóa điểm tại tab Tổng hợp:", delErr);
+        showToast("Đã xóa dữ liệu", `Đã xóa điểm của học sinh ${item.hoTen} trên bảng!`, "success", 3000);
       }
     });
   });
