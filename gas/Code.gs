@@ -2723,6 +2723,24 @@ function handleGetTeacherResults(payload) {
   const usernameHSFilter = String(payload.usernameHS || payload.maHS || "").trim().toLowerCase();
   const isAllGV = (!usernameGV || usernameGV === "all");
 
+  // Lập tập mã đề do giáo viên này sở hữu trên DATA_DETHI để dự phòng trường hợp cột GV trên DATA_KETQUA bị thiếu/lệch
+  const teacherExamMaDeSet = {};
+  if (!isAllGV) {
+    try {
+      const sheetDeThi = ss.getSheetByName(SHEETS.DETHI);
+      if (sheetDeThi) {
+        const deData = sheetDeThi.getDataRange().getValues();
+        for (let d = 1; d < deData.length; d++) {
+          const dMa = String(deData[d][0] || "").trim().toUpperCase();
+          const dGv = String(deData[d][2] || "").trim().toLowerCase();
+          if (dMa && isSameTeacherAccount(dGv, usernameGV)) {
+            teacherExamMaDeSet[dMa] = true;
+          }
+        }
+      }
+    } catch (eDe) {}
+  }
+
   const data = sheetKetQua.getDataRange().getValues();
   const results = [];
 
@@ -2737,8 +2755,9 @@ function handleGetTeacherResults(payload) {
       continue;
     }
 
-    if (isAllGV || isSameTeacherAccount(rowGV, usernameGV)) {
-      if (!maDeFilter || maDeFilter === "ALL" || rowMaDe === maDeFilter) {
+    const isOwnerByDe = !!(rowMaDe && teacherExamMaDeSet[rowMaDe.toUpperCase()]);
+    if (isAllGV || isSameTeacherAccount(rowGV, usernameGV) || isOwnerByDe) {
+      if (!maDeFilter || maDeFilter.toUpperCase() === "ALL" || rowMaDe.toUpperCase() === maDeFilter.toUpperCase()) {
         let chiTietParsed = [];
         let baiLamTuLuan = [];
         let diemTLNFromDetail = null;

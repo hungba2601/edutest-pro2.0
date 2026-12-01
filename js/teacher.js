@@ -276,6 +276,37 @@ function isSameTeacherAccount(acc1, acc2) {
   return false;
 }
 
+function isSameStudentAccountJS(acc1, acc2) {
+  if (!acc1 || !acc2) return false;
+  let s1 = String(acc1 || "").trim().toLowerCase();
+  let s2 = String(acc2 || "").trim().toLowerCase();
+  if (s1.startsWith("'")) s1 = s1.substring(1).trim();
+  if (s2.startsWith("'")) s2 = s2.substring(1).trim();
+  if (s1 === s2) return true;
+  const clean1 = s1.replace(/^0+/, "");
+  const clean2 = s2.replace(/^0+/, "");
+  return !!(clean1 && clean2 && clean1 === clean2);
+}
+
+function normalizePersonName(name) {
+  return String(name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function isMatchingSubmissionToStudent(subRow, studentObj) {
+  if (!subRow || !studentObj) return false;
+  const rUser = subRow.usernameHS || "";
+  const stUser = studentObj.username || "";
+  if (rUser && stUser && isSameStudentAccountJS(rUser, stUser)) return true;
+
+  const rName = normalizePersonName(subRow.hoTen);
+  const stName = normalizePersonName(studentObj.hoTen);
+  if (!rName || !stName || rName !== stName) return false;
+
+  const rClass = normalizeClassName(subRow.lop).toUpperCase();
+  const stClass = normalizeClassName(studentObj.lop).toUpperCase();
+  return (!rClass || !stClass || rClass === stClass);
+}
+
 function getTeacherPersonalServerUrl() {
   try {
     if (isAdminRole()) {
@@ -7809,6 +7840,78 @@ if (chkIncludeNotSubmittedElem) {
 }
 
 /**
+ * Tải dữ liệu kết quả thi dùng chung (có fallback hỏi Sheet cá nhân "ALL" và Hub trung tâm nếu tài khoản mới tạo chưa khớp GV)
+ */
+async function fetchTeacherResultsWithFallback(actualMaDe) {
+  const queryUrlWithVariants = async (targetUrl, variants) => {
+    for (const uGV of variants) {
+      try {
+        const res = await fetch(targetUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "getTeacherResults",
+            usernameGV: uGV,
+            maDe: actualMaDe
+          })
+        });
+        const rawText = await res.text();
+        if (rawText && !rawText.trim().startsWith("<")) {
+          const data = JSON.parse(rawText);
+          if (data && Array.isArray(data.results) && data.results.length > 0) {
+            return data.results;
+          }
+        }
+      } catch (errPost) {
+        console.warn(`POST getTeacherResults (${uGV}) warning:`, errPost);
+      }
+
+      try {
+        const getUrl = `${targetUrl}?action=getTeacherResults&usernameGV=${encodeURIComponent(uGV)}&maDe=${encodeURIComponent(actualMaDe)}&_t=${Date.now()}`;
+        const getRes = await fetch(getUrl);
+        const getText = await getRes.text();
+        if (getText && !getText.trim().startsWith("<")) {
+          const data = JSON.parse(getText);
+          if (data && Array.isArray(data.results) && data.results.length > 0) {
+            return data.results;
+          }
+        }
+      } catch (errGet) {
+        console.warn(`GET getTeacherResults (${uGV}) warning:`, errGet);
+      }
+    }
+    return [];
+  };
+
+  const usernameVariants = getTeacherUsernameVariants();
+  const primaryUrl = (isAdminRole() && adminActiveApiUrl)
+    ? adminActiveApiUrl
+    : (getTeacherPersonalServerUrl() || API_URL || DEFAULT_GAS_API_URL);
+
+  let resultsFound = await queryUrlWithVariants(primaryUrl, usernameVariants);
+
+  if (resultsFound.length === 0 && !isAdminRole()) {
+    // 1. Nếu là Sheet cá nhân của GV -> thử lấy "ALL" phòng trường hợp đề chia sẻ/copy gắn mã GV khác trong DATA_KETQUA
+    if (primaryUrl && primaryUrl !== DEFAULT_GAS_API_URL) {
+      resultsFound = await queryUrlWithVariants(primaryUrl, ["ALL"]);
+    }
+    // 2. Nếu vẫn rỗng -> kiểm tra thêm tại Sheet Trung tâm (trường hợp HS nộp qua Hub trước khi đồng bộ URL)
+    if (resultsFound.length === 0 && primaryUrl !== DEFAULT_GAS_API_URL && typeof DEFAULT_GAS_API_URL === "string" && DEFAULT_GAS_API_URL) {
+      resultsFound = await queryUrlWithVariants(DEFAULT_GAS_API_URL, usernameVariants);
+    }
+    // 3. Nếu đang dùng DEFAULT_GAS_API_URL mà GV lại có personalUrl vừa cấu hình -> kiểm tra thêm personalUrl
+    if (resultsFound.length === 0 && primaryUrl === DEFAULT_GAS_API_URL) {
+      const pUrl = getTeacherPersonalServerUrl();
+      if (pUrl && pUrl !== DEFAULT_GAS_API_URL) {
+        resultsFound = await queryUrlWithVariants(pUrl, [...usernameVariants, "ALL"]);
+      }
+    }
+  }
+
+  return resultsFound || [];
+}
+
+/**
  * Tải kết quả bài thi từ Google Sheets
  */
 async function loadTeacherResults(filterMaDe) {
@@ -7850,53 +7953,7 @@ async function loadTeacherResults(filterMaDe) {
   populateResultClassDropdown(actualMaDe);
 
   try {
-    let resultsFound = [];
-    const usernameVariants = getTeacherUsernameVariants();
-
-    for (const uGV of usernameVariants) {
-      try {
-        const fetchUrl = (isAdminRole() && adminActiveApiUrl) ? adminActiveApiUrl : API_URL;
-        const res = await fetch(fetchUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "getTeacherResults",
-            usernameGV: uGV,
-            maDe: actualMaDe
-          })
-        });
-
-        const rawText = await res.text();
-        if (rawText && !rawText.trim().startsWith("<")) {
-          const data = JSON.parse(rawText);
-          if (data && Array.isArray(data.results)) {
-            resultsFound = data.results;
-            if (resultsFound.length > 0) break; // Ưu tiên biến thể có bài nộp
-          }
-        }
-      } catch (errVar) {
-        console.warn(`Thử lấy kết quả POST với ${uGV} không thành công:`, errVar);
-      }
-
-      // Tự động thử GET nếu POST chưa ra kết quả
-      if (!resultsFound || resultsFound.length === 0) {
-        try {
-          const fetchUrl = (isAdminRole() && adminActiveApiUrl) ? adminActiveApiUrl : API_URL;
-          const getUrl = `${fetchUrl}?action=getTeacherResults&usernameGV=${encodeURIComponent(uGV)}&maDe=${encodeURIComponent(actualMaDe)}&_t=${Date.now()}`;
-          const getRes = await fetch(getUrl);
-          const getText = await getRes.text();
-          if (getText && !getText.trim().startsWith("<")) {
-            const data = JSON.parse(getText);
-            if (data && Array.isArray(data.results)) {
-              resultsFound = data.results;
-              if (resultsFound.length > 0) break;
-            }
-          }
-        } catch (getErr) {
-          console.warn(`Thử lấy kết quả GET với ${uGV} không thành công:`, getErr);
-        }
-      }
-    }
+    const resultsFound = await fetchTeacherResultsWithFallback(actualMaDe);
 
     currentRawResultsList = (resultsFound || []).map(r => ({
       ...r,
@@ -7951,9 +8008,10 @@ function applyResultsFiltersAndRender(keepPage = false) {
   const includeNotSubmitted = document.getElementById("chkIncludeNotSubmitted") ? document.getElementById("chkIncludeNotSubmitted").checked : true;
 
   // 1. Lọc các bài nộp thô theo bài kiểm tra
-  let filteredSubmissions = currentRawResultsList;
+  let filteredSubmissions = currentRawResultsList || [];
   if (selectedMaDe && selectedMaDe !== "ALL") {
-    filteredSubmissions = filteredSubmissions.filter(r => r.maDe === selectedMaDe);
+    const targetMaDeNorm = String(selectedMaDe).trim().toUpperCase();
+    filteredSubmissions = filteredSubmissions.filter(r => String(r.maDe || "").trim().toUpperCase() === targetMaDeNorm);
   }
 
   // 2. Lấy toàn bộ học sinh gốc của giáo viên (đã đúng thứ tự từ trên xuống dưới trong Sheet)
@@ -7968,7 +8026,8 @@ function applyResultsFiltersAndRender(keepPage = false) {
   // Xác định các lớp cần hiển thị
   let targetStudents = baseStudents;
   if (selectedClass && selectedClass !== "ALL") {
-    targetStudents = baseStudents.filter(s => normalizeClassName(s.lop) === normalizeClassName(selectedClass));
+    const selClassUpper = normalizeClassName(selectedClass).toUpperCase();
+    targetStudents = baseStudents.filter(s => normalizeClassName(s.lop).toUpperCase() === selClassUpper);
   } else if (selectedMaDe && selectedMaDe !== "ALL") {
     // Nếu chọn đề cụ thể mà chọn "Tất cả các lớp", chỉ lấy học sinh thuộc các lớp được phép thi của đề đó
     let exam = (currentExamsList || []).find(e => String(e.maDe || "").trim() === String(selectedMaDe).trim());
@@ -7980,11 +8039,11 @@ function applyResultsFiltersAndRender(keepPage = false) {
     const tokens = String(rawAllowed).split(/[,;]+/).map(s => s.trim()).filter(Boolean);
     const specificAllowed = tokens
       .filter(t => t.toUpperCase() !== "ALL" && t.toUpperCase() !== "TẤT CẢ")
-      .map(normalizeClassName)
+      .map(t => normalizeClassName(t).toUpperCase())
       .filter(Boolean);
 
     if (specificAllowed.length > 0) {
-      targetStudents = baseStudents.filter(s => specificAllowed.includes(normalizeClassName(s.lop)));
+      targetStudents = baseStudents.filter(s => specificAllowed.includes(normalizeClassName(s.lop).toUpperCase()));
     }
   }
 
@@ -8001,7 +8060,8 @@ function applyResultsFiltersAndRender(keepPage = false) {
     // ------------------------------------------------------------------------
     let subs = filteredSubmissions || [];
     if (selectedClass && selectedClass !== "ALL") {
-      subs = subs.filter(r => normalizeClassName(r.lop) === normalizeClassName(selectedClass));
+      const selClassUpper = normalizeClassName(selectedClass).toUpperCase();
+      subs = subs.filter(r => normalizeClassName(r.lop).toUpperCase() === selClassUpper);
     }
 
     const submittedItems = subs.map((r, idx) => {
@@ -8028,11 +8088,10 @@ function applyResultsFiltersAndRender(keepPage = false) {
 
     // Nếu người dùng tick chọn "Hiện đủ danh sách lớp", bổ sung học sinh chưa làm bài nào
     if (includeNotSubmitted && targetStudents && targetStudents.length > 0) {
-      const submittedUserSet = new Set(submittedItems.map(s => String(s.usernameHS || "").trim().toLowerCase()));
       const unsubmittedItems = [];
       targetStudents.forEach(st => {
-        const u = String(st.username || "").trim().toLowerCase();
-        if (!submittedUserSet.has(u)) {
+        const hasAnySub = submittedItems.some(s => isMatchingSubmissionToStudent(s, st));
+        if (!hasAnySub) {
           unsubmittedItems.push({
             stt: 0,
             usernameHS: st.username,
@@ -8063,21 +8122,15 @@ function applyResultsFiltersAndRender(keepPage = false) {
     // ------------------------------------------------------------------------
     const currentExamName = examMap.get(String(selectedMaDe).trim()) || selectedMaDe;
     if (targetStudents && targetStudents.length > 0) {
+      const matchedSubSet = new Set();
       mergedList = targetStudents.map((st, idx) => {
-        const stUser = String(st.username || "").trim().toLowerCase();
-        const stName = String(st.hoTen || "").trim().toLowerCase();
         const stClass = normalizeClassName(st.lop);
 
         // Tìm bài nộp khớp với học sinh (lấy bài nộp mới nhất của đề này)
-        const sub = [...filteredSubmissions].reverse().find(r => {
-          const rUser = String(r.usernameHS || "").trim().toLowerCase();
-          if (rUser && stUser && rUser === stUser) return true;
-          const rName = String(r.hoTen || "").trim().toLowerCase();
-          const rClass = normalizeClassName(r.lop);
-          return rName === stName && rClass === stClass;
-        });
+        const sub = [...filteredSubmissions].reverse().find(r => isMatchingSubmissionToStudent(r, st));
 
         if (sub) {
+          matchedSubSet.add(sub);
           return {
             stt: idx + 1,
             usernameHS: st.username,
@@ -8117,10 +8170,37 @@ function applyResultsFiltersAndRender(keepPage = false) {
           };
         }
       });
+
+      // Bổ sung các bài nộp hợp lệ chưa khớp với danh sách HS gốc (tránh mất điểm của HS mới thêm hoặc lệch tên lớp)
+      const selClassUpper = (selectedClass && selectedClass !== "ALL") ? normalizeClassName(selectedClass).toUpperCase() : "";
+      filteredSubmissions.forEach(r => {
+        if (matchedSubSet.has(r)) return;
+        const rClassUpper = normalizeClassName(r.lop).toUpperCase();
+        if (selClassUpper && rClassUpper !== selClassUpper) return;
+        mergedList.push({
+          stt: mergedList.length + 1,
+          usernameHS: r.usernameHS,
+          hoTen: r.hoTen,
+          lop: normalizeClassName(r.lop),
+          ngaySinh: r.ngaySinh,
+          gioiTinh: r.gioiTinh,
+          truong: r.truong,
+          maDe: r.maDe || selectedMaDe,
+          tenKyThi: currentExamName,
+          diemTong: r.diemTong !== undefined ? Number(r.diemTong) : 0,
+          soCauDungSai: r.soCauDungSai || "--",
+          thoiGianNop: r.thoiGianNop || "--",
+          chiTietTraLoi: r.chiTietTraLoi || "[]",
+          baiLamTuLuan: r.baiLamTuLuan || [],
+          isSubmitted: true,
+          subRecord: r
+        });
+      });
     } else {
       let subs = filteredSubmissions;
       if (selectedClass && selectedClass !== "ALL") {
-        subs = subs.filter(r => normalizeClassName(r.lop) === normalizeClassName(selectedClass));
+        const selClassUpper = normalizeClassName(selectedClass).toUpperCase();
+        subs = subs.filter(r => normalizeClassName(r.lop).toUpperCase() === selClassUpper);
       }
       mergedList = subs.map((r, idx) => ({
         stt: idx + 1,
@@ -9609,52 +9689,7 @@ async function loadSummaryScores(filterMaDe) {
   populateSummaryClassDropdown(actualMaDe);
 
   try {
-    let resultsFound = [];
-    const usernameVariants = getTeacherUsernameVariants();
-
-    for (const uGV of usernameVariants) {
-      try {
-        const fetchUrl = (isAdminRole() && adminActiveApiUrl) ? adminActiveApiUrl : API_URL;
-        const res = await fetch(fetchUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "getTeacherResults",
-            usernameGV: uGV,
-            maDe: actualMaDe
-          })
-        });
-
-        const rawText = await res.text();
-        if (rawText && !rawText.trim().startsWith("<")) {
-          const data = JSON.parse(rawText);
-          if (data && Array.isArray(data.results)) {
-            resultsFound = data.results;
-            if (resultsFound.length > 0) break;
-          }
-        }
-      } catch (ePost) {
-        console.warn("POST loadSummaryScores warning:", ePost);
-      }
-
-      if (!resultsFound || resultsFound.length === 0) {
-        try {
-          const fetchUrl = (isAdminRole() && adminActiveApiUrl) ? adminActiveApiUrl : API_URL;
-          const getUrl = `${fetchUrl}?action=getTeacherResults&usernameGV=${encodeURIComponent(uGV)}&maDe=${encodeURIComponent(actualMaDe)}&_t=${Date.now()}`;
-          const getRes = await fetch(getUrl);
-          const getText = await getRes.text();
-          if (getText && !getText.trim().startsWith("<")) {
-            const data = JSON.parse(getText);
-            if (data && Array.isArray(data.results)) {
-              resultsFound = data.results;
-              if (resultsFound.length > 0) break;
-            }
-          }
-        } catch (eGet) {
-          console.warn("GET loadSummaryScores warning:", eGet);
-        }
-      }
-    }
+    const resultsFound = await fetchTeacherResultsWithFallback(actualMaDe);
 
     summaryRawResultsList = (resultsFound || []).map(r => {
       const rawTN = (r.diemTracNghiem !== undefined && r.diemTracNghiem !== null && r.diemTracNghiem !== "")
@@ -9729,9 +9764,10 @@ function applySummaryFiltersAndRender() {
     ? document.getElementById("chkIncludeNotSubmittedSummary").checked
     : true;
 
-  let filteredSubmissions = summaryRawResultsList;
+  let filteredSubmissions = summaryRawResultsList || [];
   if (selectedMaDe && selectedMaDe !== "ALL") {
-    filteredSubmissions = filteredSubmissions.filter(r => r.maDe === selectedMaDe);
+    const targetMaDeNorm = String(selectedMaDe).trim().toUpperCase();
+    filteredSubmissions = filteredSubmissions.filter(r => String(r.maDe || "").trim().toUpperCase() === targetMaDeNorm);
   }
 
   let baseStudents = currentTeacherStudents || [];
@@ -9742,7 +9778,8 @@ function applySummaryFiltersAndRender() {
 
   let targetStudents = baseStudents;
   if (selectedClass && selectedClass !== "ALL") {
-    targetStudents = baseStudents.filter(s => normalizeClassName(s.lop) === normalizeClassName(selectedClass));
+    const selClassUpper = normalizeClassName(selectedClass).toUpperCase();
+    targetStudents = baseStudents.filter(s => normalizeClassName(s.lop).toUpperCase() === selClassUpper);
   } else if (selectedMaDe && selectedMaDe !== "ALL") {
     let exam = (currentExamsList || []).find(e => String(e.maDe).trim() === String(selectedMaDe).trim());
     if (!exam) {
@@ -9753,11 +9790,11 @@ function applySummaryFiltersAndRender() {
     const tokens = String(rawAllowed).split(/[,;]+/).map(s => s.trim()).filter(Boolean);
     const specificAllowed = tokens
       .filter(t => t.toUpperCase() !== "ALL" && t.toUpperCase() !== "TẤT CẢ")
-      .map(normalizeClassName)
+      .map(t => normalizeClassName(t).toUpperCase())
       .filter(Boolean);
 
     if (specificAllowed.length > 0) {
-      targetStudents = baseStudents.filter(s => specificAllowed.includes(normalizeClassName(s.lop)));
+      targetStudents = baseStudents.filter(s => specificAllowed.includes(normalizeClassName(s.lop).toUpperCase()));
     }
   }
 
@@ -9770,7 +9807,8 @@ function applySummaryFiltersAndRender() {
   if (selectedMaDe === "ALL") {
     let subs = filteredSubmissions || [];
     if (selectedClass && selectedClass !== "ALL") {
-      subs = subs.filter(r => normalizeClassName(r.lop) === normalizeClassName(selectedClass));
+      const selClassUpper = normalizeClassName(selectedClass).toUpperCase();
+      subs = subs.filter(r => normalizeClassName(r.lop).toUpperCase() === selClassUpper);
     }
 
     const submittedItems = subs.map((r, idx) => {
@@ -9799,11 +9837,10 @@ function applySummaryFiltersAndRender() {
     });
 
     if (includeNotSubmitted && targetStudents && targetStudents.length > 0) {
-      const submittedUserSet = new Set(submittedItems.map(s => String(s.usernameHS || "").trim().toLowerCase()));
       const unsubmittedItems = [];
       targetStudents.forEach(st => {
-        const u = String(st.username || "").trim().toLowerCase();
-        if (!submittedUserSet.has(u)) {
+        const hasAnySub = submittedItems.some(s => isMatchingSubmissionToStudent(s, st));
+        if (!hasAnySub) {
           unsubmittedItems.push({
             stt: 0,
             usernameHS: st.username,
@@ -9834,20 +9871,14 @@ function applySummaryFiltersAndRender() {
   } else {
     const currentExamName = examMap.get(String(selectedMaDe).trim()) || selectedMaDe;
     if (targetStudents && targetStudents.length > 0) {
+      const matchedSubSet = new Set();
       mergedList = targetStudents.map((st, idx) => {
-        const stUser = String(st.username || "").trim().toLowerCase();
-        const stName = String(st.hoTen || "").trim().toLowerCase();
         const stClass = normalizeClassName(st.lop);
 
-        const sub = [...filteredSubmissions].reverse().find(r => {
-          const rUser = String(r.usernameHS || "").trim().toLowerCase();
-          if (rUser && stUser && rUser === stUser) return true;
-          const rName = String(r.hoTen || "").trim().toLowerCase();
-          const rClass = normalizeClassName(r.lop);
-          return rName === stName && rClass === stClass;
-        });
+        const sub = [...filteredSubmissions].reverse().find(r => isMatchingSubmissionToStudent(r, st));
 
         if (sub) {
+          matchedSubSet.add(sub);
           return {
             stt: idx + 1,
             usernameHS: st.username,
@@ -9893,10 +9924,39 @@ function applySummaryFiltersAndRender() {
           };
         }
       });
+
+      const selClassUpper = (selectedClass && selectedClass !== "ALL") ? normalizeClassName(selectedClass).toUpperCase() : "";
+      filteredSubmissions.forEach(r => {
+        if (matchedSubSet.has(r)) return;
+        const rClassUpper = normalizeClassName(r.lop).toUpperCase();
+        if (selClassUpper && rClassUpper !== selClassUpper) return;
+        mergedList.push({
+          stt: mergedList.length + 1,
+          usernameHS: r.usernameHS,
+          hoTen: r.hoTen,
+          lop: normalizeClassName(r.lop),
+          ngaySinh: r.ngaySinh,
+          gioiTinh: r.gioiTinh,
+          truong: r.truong,
+          maDe: r.maDe || selectedMaDe,
+          tenKyThi: currentExamName,
+          diemTN: r.diemTN !== undefined ? r.diemTN : 0,
+          diemTLN: r.diemTLN !== undefined ? r.diemTLN : null,
+          diemTL: r.diemTL !== undefined ? r.diemTL : null,
+          tongDiem: r.tongDiem !== undefined ? r.tongDiem : (r.diemTN || 0),
+          soCauDungSai: r.soCauDungSai || "--",
+          thoiGianNop: r.thoiGianNop || "--",
+          chiTietTraLoi: r.chiTietTraLoi || "[]",
+          baiLamTuLuan: r.baiLamTuLuan || [],
+          isSubmitted: true,
+          subRecord: r
+        });
+      });
     } else {
       let subs = filteredSubmissions;
       if (selectedClass && selectedClass !== "ALL") {
-        subs = subs.filter(r => normalizeClassName(r.lop) === normalizeClassName(selectedClass));
+        const selClassUpper = normalizeClassName(selectedClass).toUpperCase();
+        subs = subs.filter(r => normalizeClassName(r.lop).toUpperCase() === selClassUpper);
       }
       mergedList = subs.map((r, idx) => ({
         stt: idx + 1,

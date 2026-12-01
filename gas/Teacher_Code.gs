@@ -1467,14 +1467,12 @@ function handleGetTeacherResults(payload) {
   const usernameGV = String(payload.usernameGV || "").trim().toLowerCase();
   const maDeFilter = String(payload.maDe || "").trim();
   const usernameHSFilter = String(payload.usernameHS || payload.maHS || "").trim().toLowerCase();
-  const isAllGV = (!usernameGV || usernameGV === "all");
 
   const data = sheetKetQua.getDataRange().getValues();
   const results = [];
 
   for (let i = 1; i < data.length; i++) {
     const row = data[i];
-    const rowGV = String(row[colMap.colGV] || "").trim().toLowerCase();
     const rowMaDe = String(row[colMap.colMaDe] || "").trim();
     const rowHS = String(row[colMap.colHS] || "").trim().toLowerCase();
 
@@ -1483,8 +1481,9 @@ function handleGetTeacherResults(payload) {
       continue;
     }
 
-    if (isAllGV || isSameTeacherAccount(rowGV, usernameGV)) {
-      if (!maDeFilter || maDeFilter === "ALL" || rowMaDe === maDeFilter) {
+    // Trên Sheet cá nhân của Giáo viên, toàn bộ kết quả trong DATA_KETQUA đều thuộc phạm vi quản lý của GV này
+    // (Tránh lỗi ẩn mất điểm "Chưa làm" khi đề được chia sẻ/copy gắn mã GV khác ở cột I)
+    if (!maDeFilter || maDeFilter.toUpperCase() === "ALL" || rowMaDe.toUpperCase() === maDeFilter.toUpperCase()) {
         let chiTietParsed = [];
         let baiLamTuLuan = [];
         let diemTLNFromDetail = null;
@@ -1568,7 +1567,6 @@ function handleGetTeacherResults(payload) {
           chiTietTraLoi: JSON.stringify(chiTietParsed),
           baiLamTuLuan: baiLamTuLuan
         });
-      }
     }
   }
 
@@ -1636,10 +1634,8 @@ function handleImportEssayScores(payload) {
         continue;
       }
 
-      // 2. So khớp Giáo viên
-      if (usernameGV && usernameGV !== "all" && rowGV && !isSameTeacherAccount(rowGV, usernameGV)) {
-        continue;
-      }
+      // 2. Trên Sheet cá nhân của GV, không loại bỏ dòng nếu cột GV gắn mã cũ/admin
+      // (Khớp học sinh và mã đề là đủ)
 
       // 3. So khớp Học sinh (ưu tiên mã tài khoản, fallback họ tên + lớp)
       let isMatchStudent = false;
@@ -1847,7 +1843,7 @@ function handleImportShortAnswerScores(payload) {
       const rowGV = String(row[colMap.colGV] || "").trim().toLowerCase();
 
       if (itemMaDe && itemMaDe !== "all" && rowMaDe && rowMaDe !== itemMaDe) continue;
-      if (usernameGV && usernameGV !== "all" && rowGV && !isSameTeacherAccount(rowGV, usernameGV)) continue;
+      // Trên Sheet cá nhân của GV, bỏ qua ràng buộc rowGV để vẫn nhập điểm được cho đề chia sẻ/copy
 
       let isMatchStudent = false;
       if (itemHS && rowHS && (itemHS === rowHS || isSameStudentAccount(rowHS, itemHS))) {
