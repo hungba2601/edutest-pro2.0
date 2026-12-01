@@ -2263,6 +2263,8 @@ function handleGetStudentExams(payload) {
               }
               return yItem;
             });
+          } else if (q.loaiCauHoi === "short_answer") {
+            // Câu trả lời ngắn: không cần mảng phương án luaChon, giữ an toàn không lộ dapAnDung trước khi nộp bài
           } else {
             safeQ.luaChon = (q.luaChon || []).map(opt => ({
               key: opt.key,
@@ -2448,6 +2450,39 @@ function handleGetStudentSubmissionDetail(payload) {
   });
 }
 
+/**
+ * Chuẩn hóa và so sánh đáp án Trả lời ngắn (hỗ trợ nhiều đáp án cách bởi '|', không phân biệt hoa thường, dấu phẩy/chấm thập phân)
+ */
+function isShortAnswerMatch(userAns, expectedAns) {
+  const actualRaw = String(userAns || "").trim();
+  const expectedRaw = String(expectedAns || "").trim();
+  if (!actualRaw || !expectedRaw) return false;
+
+  const normText = function(str) { return String(str || "").trim().replace(/\s+/g, " ").toLowerCase(); };
+  const normFormula = function(str) { return normText(str).replace(/\s*([():,;+\-*/=])\s*/g, "$1"); };
+  const parseNum = function(str) {
+    const cleaned = String(str || "").trim().replace(/\s+/g, "").replace(",", ".");
+    if (!/^[-+]?\d+(?:\.\d+)?$/.test(cleaned)) return null;
+    const n = Number(cleaned);
+    return isFinite(n) ? n : null;
+  };
+
+  const actualText = normText(actualRaw);
+  const actualFormula = normFormula(actualRaw);
+  const actualNum = parseNum(actualRaw);
+
+  const candidates = expectedRaw.split(/\s*\|\s*|\r?\n/);
+  for (let i = 0; i < candidates.length; i++) {
+    const cand = candidates[i].trim();
+    if (!cand) continue;
+    if (normText(cand) === actualText) return true;
+    if (normFormula(cand) === actualFormula) return true;
+    const candNum = parseNum(cand);
+    if (actualNum !== null && candNum !== null && Math.abs(actualNum - candNum) < 1e-9) return true;
+  }
+  return false;
+}
+
 function handleSubmitExam(payload) {
   const ss = getSpreadsheet();
   const sheetKetQua = ss.getSheetByName(SHEETS.KETQUA);
@@ -2601,6 +2636,25 @@ function handleSubmitExam(payload) {
         diemDat: Math.round(earnedPoints * 100) / 100,
         diemToiDa: qPoints,
         chiTietY: subItemResults
+      });
+
+    } else if (q.loaiCauHoi === "short_answer") {
+      // Câu trả lời ngắn (học sinh gõ đáp án ngắn, tự động chấm)
+      const isCorrect = isShortAnswerMatch(userAns, q.dapAnDung);
+      const earnedPoints = isCorrect ? qPoints : 0;
+      totalScore += earnedPoints;
+
+      if (isCorrect) correctCount++;
+      else incorrectCount++;
+
+      detailedResults.push({
+        qId: qId,
+        loai: "short_answer",
+        traLoi: (userAns && String(userAns).trim()) ? String(userAns).trim() : "Chưa trả lời",
+        dapAnDung: q.dapAnDung || "",
+        dung: isCorrect,
+        diemDat: earnedPoints,
+        diemToiDa: qPoints
       });
 
     } else {

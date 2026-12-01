@@ -1983,11 +1983,17 @@ CẤU TRÚC ĐỀ THI CHUẨN BỘ GIÁO DỤC VÀ ĐÀO TẠO VIỆT NAM:
        { "key": "d", "noiDung": "...", "dung": true hoặc false }
      ]
 
+3. PHẦN III (hoặc mục Trả lời ngắn): Câu hỏi trắc nghiệm Trả lời ngắn (tự động chấm):
+   - Gồm các câu hỏi yêu cầu học sinh điền một số, một từ/cụm từ hoặc biểu thức ngắn (không có phương án A/B/C/D và không phải câu Đúng/Sai a,b,c,d).
+   - loaiCauHoi = "short_answer"
+   - dapAnDung = "..." (chuỗi đáp án ngắn chính xác theo bảng đáp án; nếu có nhiều dạng chấp nhận cách nhau bởi " | ", VD: "12,5 | 12.5")
+
 QUY TẮC CỰC KỲ QUAN TRỌNG:
 1. ĐÁP ÁN ĐÚNG (ĐỐI CHIẾU BẢNG ĐÁP ÁN Ở CUỐI ĐỀ):
    - Đọc kỹ phần "ĐÁP ÁN VÀ HƯỚNG DẪN CHẤM" / "BẢNG ĐÁP ÁN" ở cuối đề thi (kể cả bảng bị tách dòng).
    - Với Phần I: Gán 'dapAnDung' chính xác theo bảng đáp án.
    - Với Phần II: Gán 'dung' = true (Đúng) hoặc false (Sai) chuẩn 100% theo bảng đáp án Phần II cho từng ý a, b, c, d. TUYỆT ĐỐI KHÔNG mặc định tất cả là true hay false.
+   - Với Câu trả lời ngắn (short_answer): Gán 'dapAnDung' chính xác là kết quả ngắn theo bảng đáp án (không kèm lời giải dài).
 2. ĐÁNH SỐ THỨ TỰ (ID):
    - Đánh số 'id' tăng dần liên tục từ 1 đến hết đề.
    - VÍ DỤ: Nếu Phần I có 20 câu (id: 1..20) thì sang Phần II (dù trong đề ghi là Câu 1, Câu 2) bạn PHẢI đánh tiếp là id: 21, id: 22.
@@ -2072,6 +2078,7 @@ ${rawText}
         // Tự động đối chiếu Bảng đáp án để đảm bảo đáp án đúng 100% (nhất là câu Đúng/Sai)
         const answerKeys = extractAnswerKeysFromDocument(rawText);
         let tfIdx = 0;
+        let saIdx = 0;
         parsed.forEach((q, idx) => {
           q.id = idx + 1;
           if (q.loaiCauHoi === "multiple_choice") {
@@ -2087,6 +2094,12 @@ ${rawText}
                   sub.dung = expectedTf[sub.key];
                 }
               });
+            }
+          } else if (q.loaiCauHoi === "short_answer") {
+            saIdx++;
+            if ((!q.dapAnDung || String(q.dapAnDung).trim() === "") && answerKeys.essayAnswers) {
+              const saAns = answerKeys.essayAnswers[saIdx] || answerKeys.essayAnswers[q.id];
+              if (saAns) q.dapAnDung = String(saAns).split(/\r?\n/)[0].trim();
             }
           }
         });
@@ -2441,14 +2454,23 @@ function smartParseQuestions(rawText) {
     }
   }
 
-  // 4. Phân tách Phần III (Tự luận), Phần II (Đúng/Sai) và Phần I (4 lựa chọn)
-  const part3Regex = /(?:^|\n|\r)[ \t\u00A0]*(?:PHẦN\s*(?:III|3\b)|(?:III|3)\s*[\.:\/]\s*(?:CÂU\s*)?TỰ\s*LUẬN|PHẦN\s*TỰ\s*LUẬN|CÂU\s*HỎI\s*TỰ\s*LUẬN|(?:^|\n|\r)[ \t\u00A0]*TỰ\s*LUẬN\s*[:\(\n\r])/i;
-  const matchPart3 = part3Regex.exec(examContent);
+  // 4. Phân tách Tự luận (Phần IV hoặc Phần III Tự luận), Trả lời ngắn (Phần III/Trả lời ngắn), Phần II (Đúng/Sai) và Phần I (4 lựa chọn)
+  const essayPartRegex = /(?:^|\n|\r)[ \t\u00A0]*(?:PHẦN\s*(?:IV|4\b)|PHẦN\s*III[^\n\r]*TỰ\s*LUẬN|(?:IV|III|3|4)\s*[\.:\/]\s*(?:CÂU\s*)?TỰ\s*LUẬN|PHẦN\s*TỰ\s*LUẬN|CÂU\s*HỎI\s*TỰ\s*LUẬN|(?:^|\n|\r)[ \t\u00A0]*TỰ\s*LUẬN\s*[:\(\n\r])/i;
+  const matchEssayPart = essayPartRegex.exec(examContent);
 
   let part3Text = "";
-  if (matchPart3) {
-    part3Text = examContent.slice(matchPart3.index);
-    examContent = examContent.slice(0, matchPart3.index);
+  if (matchEssayPart) {
+    part3Text = examContent.slice(matchEssayPart.index);
+    examContent = examContent.slice(0, matchEssayPart.index);
+  }
+
+  const saPartRegex = /(?:^|\n|\r)[ \t\u00A0]*(?:PHẦN\s*(?:III|3\b)[^\n\r]*(?:TRẢ\s*LỜI\s*NGẮN|TR[ẮÁ]C\s*NGHIỆM\s*TRẢ\s*LỜI\s*NGẮN)|(?:III|3)\s*[\.:\/]\s*(?:CÂU\s*)?(?:TR[ẮÁ]C\s*NGHIỆM\s*)?TRẢ\s*LỜI\s*NGẮN|PHẦN\s*TRẢ\s*LỜI\s*NGẮN|CÂU\s*(?:HỎI\s*)?TRẢ\s*LỜI\s*NGẮN|PHẦN\s*(?:III|3\b)(?![^\n\r]*TỰ\s*LUẬN))/i;
+  const matchSaPart = saPartRegex.exec(examContent);
+
+  let partSaText = "";
+  if (matchSaPart) {
+    partSaText = examContent.slice(matchSaPart.index);
+    examContent = examContent.slice(0, matchSaPart.index);
   }
 
   const part2Regex = /(?:^|\n|\r)[ \t\u00A0]*(?:PHẦN\s*(?:II|2\b)|(?:II|2)\s*[\.:\/]\s*(?:CÂU\s*)?TR[ẮÁ]C\s*NGHIỆM\s*ĐÚNG\s*[\/\s]*SAI|CÂU\s*TR[ẮÁ]C\s*NGHIỆM\s*ĐÚNG\s*[\/\s]*SAI|TR[ẮÁ]C\s*NGHIỆM\s*ĐÚNG\s*[\/\s]*SAI)/i;
@@ -2581,7 +2603,62 @@ function smartParseQuestions(rawText) {
     });
   }
 
-  // --- XỬ LÝ PHẦN III: CÂU HỎI TỰ LUẬN (CHỈ LẤY CÂU HỎI, LOẠI BỎ 100% TIÊU ĐỀ) ---
+  // --- XỬ LÝ PHẦN III: CÂU HỎI TRẢ LỜI NGẮN ---
+  if (partSaText) {
+    let saDefaultDiem = 0.5;
+    const saPointMatch = partSaText.match(/\((\d+)\s*câu\s*[-–—]\s*([0-9]+(?:[.,][0-9]+)?)\s*(?:điểm|đ)\)/i);
+    if (saPointMatch) {
+      const totalQ = parseInt(saPointMatch[1]);
+      const totalPts = parseFloat(saPointMatch[2].replace(",", "."));
+      if (totalQ > 0 && totalPts > 0) saDefaultDiem = Math.round((totalPts / totalQ) * 100) / 100;
+    }
+
+    const saBlocks = partSaText.split(GDDT_QUESTION_SPLIT_REGEX)
+      .filter(b => GDDT_QUESTION_START_TEST.test(b.trim()));
+
+    saBlocks.forEach((block, idx) => {
+      const blockTrim = block.trim();
+      if (!blockTrim) return;
+
+      const numMatch = blockTrim.match(/^\s*(?:Câu|Bài|\bQ)\s*(\d+)/i);
+      const saDocNum = numMatch ? parseInt(numMatch[1]) : (idx + 1);
+
+      let itemDiem = saDefaultDiem;
+      const pointMatch = blockTrim.match(/(?:\[|\()([0-9]+(?:[.,][0-9]+)?)\s*(?:điểm|đ|pt|pts)(?:\]|\))/i);
+      if (pointMatch) {
+        const p = parseFloat(pointMatch[1].replace(",", "."));
+        if (!isNaN(p) && p > 0) itemDiem = p;
+      }
+
+      let prompt = blockTrim
+        .replace(/^\s*(?:Câu|Bài|\bQ)\s*\d+(?:\s*\([^\)]*\))?[:.-]*\s*/i, "")
+        .replace(/(?:\[|\()[0-9]+(?:[.,][0-9]+)?\s*(?:điểm|đ|pt|pts)(?:\]|\))/i, "");
+
+      let saAns = "";
+      const ansSplit = prompt.split(/(?:^|\n|\r|\s{2,})(?:Đáp\s*án|ĐA|Key|Trả\s*lời)[:：]/i);
+      if (ansSplit.length > 1) {
+        prompt = ansSplit[0];
+        saAns = ansSplit.slice(1).join(" ").trim();
+      }
+      if (!saAns && answerKeys && answerKeys.essayAnswers) {
+        const fromTable = answerKeys.essayAnswers[saDocNum] || answerKeys.essayAnswers[idx + 1];
+        if (fromTable) saAns = String(fromTable).split(/\r?\n/)[0].trim();
+      }
+
+      prompt = cleanQuestionPrompt(prompt);
+      if (prompt && !isGarbageOrHeaderBlock(prompt)) {
+        list.push({
+          id: list.length + 1,
+          noiDung: restoreMultilineFormatting(prompt),
+          loaiCauHoi: "short_answer",
+          diem: itemDiem,
+          dapAnDung: saAns
+        });
+      }
+    });
+  }
+
+  // --- XỬ LÝ TỰ LUẬN (CHỈ LẤY CÂU HỎI, LOẠI BỎ 100% TIÊU ĐỀ) ---
   const essayList = [];
   if (part3Text) {
     let p3DefaultDiem = 1;
@@ -3628,6 +3705,54 @@ async function pasteImageForMcOption(qIdx, optKey) {
   }
 }
 
+/**
+ * Đính kèm / nén ảnh minh họa cho câu hỏi Trả lời ngắn
+ */
+async function handleAttachShortAnswerImage(fileOrBlob, qIdx) {
+  if (!fileOrBlob) return;
+  const q = parsedQuestions ? parsedQuestions[qIdx] : null;
+  if (!q || q.loaiCauHoi !== "short_answer") return;
+
+  try {
+    showToast("Đang xử lý ảnh...", `Đang nén và đính kèm ảnh cho Câu ${qIdx + 1}...`, "info", 1500);
+    const dataUrl = await compressImageToDataUrl(fileOrBlob, 760, 520, 0.80);
+    q.hinhAnh = dataUrl;
+    renderQuestionsPreview(parsedQuestions);
+    showToast("Đã chèn ảnh! 🖼️", `Đã lưu ảnh minh họa cho Câu ${qIdx + 1} (Trả lời ngắn).`, "success", 2500);
+  } catch (err) {
+    console.error("Lỗi khi đính kèm ảnh cho câu trả lời ngắn:", err);
+    showToast("Lỗi xử lý ảnh", "Không thể xử lý hình ảnh này: " + (err.message || err), "error", 3500);
+  }
+}
+
+async function pasteImageForShortAnswer(qIdx) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        for (const type of item.types) {
+          if (type.startsWith("image/")) {
+            const blob = await item.getType(type);
+            await handleAttachShortAnswerImage(blob, qIdx);
+            return;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("navigator.clipboard.read error for short answer:", err);
+  }
+
+  const promptEl = document.querySelector(`.question-review-card[data-index="${qIdx}"] .q-prompt-editable`);
+  if (promptEl) {
+    promptEl.focus();
+    showToast("Dán ảnh bằng Ctrl + V", `Hãy nhấn Ctrl + V để dán ảnh cho Câu ${qIdx + 1}!`, "info", 4000);
+  } else {
+    const fileInp = document.querySelector(`.sa-img-file-input[data-qidx="${qIdx}"]`);
+    if (fileInp) fileInp.click();
+  }
+}
+
 function addNewEssayQuestion(promptText = "", points = 1, answerText = "") {
   const newId = parsedEssayQuestions.length + 1;
   parsedEssayQuestions.push({
@@ -3654,14 +3779,15 @@ function addNewEssayQuestion(promptText = "", points = 1, answerText = "") {
 }
 
 // ============================================================================
-// 5. RENDER BẢN XEM TRƯỚC VÀ CHỈNH SỬA CÂU HỎI THEO 3 PHẦN
+// 5. RENDER BẢN XEM TRƯỚC VÀ CHỈNH SỬA CÂU HỎI THEO CÁC PHẦN
 // ============================================================================
 function renderQuestionsPreview(questions) {
   const container = document.getElementById("questionsPreviewList");
   container.innerHTML = "";
 
-  const mcQuestions = (questions || []).filter(q => q.loaiCauHoi !== "true_false");
+  const mcQuestions = (questions || []).filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const tfQuestions = (questions || []).filter(q => q.loaiCauHoi === "true_false");
+  const saQuestions = (questions || []).filter(q => q.loaiCauHoi === "short_answer");
   const essayQuestions = parsedEssayQuestions || [];
 
   const totalCount = (questions || []).length + essayQuestions.length;
@@ -3680,7 +3806,7 @@ function renderQuestionsPreview(questions) {
         <span>Tải lên file Word/PDF hoặc dán nội dung rồi bấm <strong>"Bóc Tách Đề Thi Bằng Gemini AI"</strong> để xem trước bản nháp tại đây.</span>
       </div>
     `;
-    updateStats(0, 0, 0, 0, 0);
+    updateStats(0, 0, 0, 0, 0, 0);
     return;
   }
 
@@ -3694,12 +3820,16 @@ function renderQuestionsPreview(questions) {
   tfQuestions.forEach(q => {
     if (q.diem === undefined || q.diem === null || isNaN(Number(q.diem)) || Number(q.diem) <= 0) q.diem = 1;
   });
+  saQuestions.forEach(q => {
+    if (q.diem === undefined || q.diem === null || isNaN(Number(q.diem)) || Number(q.diem) <= 0) q.diem = 0.5;
+  });
   essayQuestions.forEach(eq => {
     if (eq.diem === undefined || eq.diem === null || isNaN(Number(eq.diem)) || Number(eq.diem) <= 0) eq.diem = 1;
   });
 
   const mcPartPoints = Math.round(mcQuestions.reduce((sum, q) => sum + (Number(q.diem) || 0), 0) * 100) / 100;
   const tfPartPoints = Math.round(tfQuestions.reduce((sum, q) => sum + (Number(q.diem) || 0), 0) * 100) / 100;
+  const saPartPoints = Math.round(saQuestions.reduce((sum, q) => sum + (Number(q.diem) || 0), 0) * 100) / 100;
   const essayPartPoints = Math.round(essayQuestions.reduce((sum, eq) => sum + (Number(eq.diem) || 0), 0) * 100) / 100;
 
   // ==========================================
@@ -3787,25 +3917,68 @@ function renderQuestionsPreview(questions) {
   }
 
   // ==========================================
-  // PHẦN III: TỰ LUẬN
+  // PHẦN III: CÂU HỎI TRẢ LỜI NGẮN
+  // ==========================================
+  if (saQuestions.length > 0) {
+    const headerSA = document.createElement("div");
+    headerSA.className = "preview-section-header sa-section";
+    headerSA.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+        <span class="preview-section-badge" style="color: #b45309;">PHẦN III</span>
+        <span>Câu hỏi trắc nghiệm Trả lời ngắn (Tự động chấm điểm)</span>
+      </div>
+
+      <div class="section-points-control-wrap">
+        <div class="section-points-box" style="border-color: #fde68a;" title="Nhập tổng số điểm cho Phần Trả lời ngắn">
+          <span style="font-size: 0.78rem; font-weight: 700; color: #b45309; white-space: nowrap;">Điểm tổng phần:</span>
+          <input type="number" id="inputTotalPointsPartSA" class="section-total-points-input" data-part="sa" min="0.1" max="100" step="0.25" value="${saPartPoints}" style="border-color: #fcd34d; color: #92400e; background: #ffffff;" aria-label="Tổng điểm Phần Trả lời ngắn">
+          <span style="font-size: 0.78rem; font-weight: 700; color: #b45309;">đ</span>
+        </div>
+
+        <button type="button" class="btn-divide-part-points" data-part="sa" style="background: linear-gradient(135deg, #d97706, #b45309); box-shadow: 0 2px 6px rgba(217,119,6,0.25);" title="Tự động chia đều tổng điểm cho tất cả các câu trong Phần Trả lời ngắn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Tự động chia điểm</span>
+        </button>
+
+        <span style="font-size: 0.8rem; font-weight: 800; color: #b45309; background: #fef3c7; padding: 3px 8px; border-radius: 6px; border: 1px solid #fde68a; white-space: nowrap;">${saQuestions.length} câu</span>
+      </div>
+    `;
+    container.appendChild(headerSA);
+
+    saQuestions.forEach(q => {
+      runningId++;
+      q.id = runningId;
+      if (q.diem === undefined || q.diem === null || isNaN(Number(q.diem))) q.diem = 0.5;
+      const qPoint = Number(q.diem) || 0;
+      totalPoints += qPoint;
+
+      const realIdx = questions.indexOf(q);
+      const card = createQuestionReviewCard(q, realIdx, "sa");
+      container.appendChild(card);
+    });
+  }
+
+  // ==========================================
+  // PHẦN TỰ LUẬN
   // ==========================================
   if (essayQuestions.length > 0) {
+    const essayPartLabel = saQuestions.length > 0 ? "PHẦN IV" : "PHẦN III";
     const headerIII = document.createElement("div");
     headerIII.className = "preview-section-header essay-section";
     headerIII.innerHTML = `
       <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-        <span class="preview-section-badge" style="color: #065f46;">PHẦN III</span>
+        <span class="preview-section-badge" style="color: #065f46;">${essayPartLabel}</span>
         <span>Câu hỏi Tự Luận (Học sinh gõ bài làm, GV chấm điểm)</span>
       </div>
 
       <div class="section-points-control-wrap">
-        <div class="section-points-box" style="border-color: #a7f3d0;" title="Nhập tổng số điểm cho Phần III">
+        <div class="section-points-box" style="border-color: #a7f3d0;" title="Nhập tổng số điểm cho Phần Tự luận">
           <span style="font-size: 0.78rem; font-weight: 700; color: #065f46; white-space: nowrap;">Điểm tổng phần:</span>
-          <input type="number" id="inputTotalPointsPartIII" class="section-total-points-input" data-part="essay" min="0.1" max="100" step="0.25" value="${essayPartPoints}" style="border-color: #6ee7b7; color: #047857; background: #ffffff;" aria-label="Tổng điểm Phần III">
+          <input type="number" id="inputTotalPointsPartIII" class="section-total-points-input" data-part="essay" min="0.1" max="100" step="0.25" value="${essayPartPoints}" style="border-color: #6ee7b7; color: #047857; background: #ffffff;" aria-label="Tổng điểm Phần Tự luận">
           <span style="font-size: 0.78rem; font-weight: 700; color: #065f46;">đ</span>
         </div>
 
-        <button type="button" class="btn-divide-part-points" data-part="essay" style="background: linear-gradient(135deg, #059669, #047857); box-shadow: 0 2px 6px rgba(5,150,105,0.25);" title="Tự động chia đều tổng điểm cho tất cả các câu trong Phần III">
+        <button type="button" class="btn-divide-part-points" data-part="essay" style="background: linear-gradient(135deg, #059669, #047857); box-shadow: 0 2px 6px rgba(5,150,105,0.25);" title="Tự động chia đều tổng điểm cho tất cả các câu trong Phần Tự luận">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
           <span>Tự động chia điểm</span>
         </button>
@@ -3909,22 +4082,27 @@ ${eq.hinhAnh ? `
     });
   }
 
-  updateStats(totalCount, mcQuestions.length, tfQuestions.length, essayQuestions.length, totalPoints);
+  updateStats(totalCount, mcQuestions.length, tfQuestions.length, saQuestions.length, essayQuestions.length, totalPoints);
   attachPreviewEvents();
 }
 
 function createQuestionReviewCard(q, realIdx, type) {
   const isTf = type === "tf";
+  const isSa = type === "sa";
   const card = document.createElement("div");
   card.className = "question-review-card";
   card.dataset.index = realIdx;
+  if (isSa) card.style.borderColor = "#fde68a";
+
+  const badgeClass = isTf ? "tf" : (isSa ? "sa" : "mc");
+  const badgeText = isTf ? "Đúng / Sai" : (isSa ? "Trả lời ngắn" : "4 Lựa Chọn");
 
   card.innerHTML = `
     <div class="q-card-header">
       <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
-        <span style="font-weight: 800; color: #a78bfa;">Câu ${q.id}</span>
-        <span class="q-type-badge ${isTf ? 'tf' : 'mc'}">
-          ${isTf ? 'Đúng / Sai' : '4 Lựa Chọn'}
+        <span style="font-weight: 800; color: ${isSa ? '#b45309' : '#a78bfa'};">Câu ${q.id}</span>
+        <span class="q-type-badge ${badgeClass}">
+          ${badgeText}
         </span>
         <div class="q-points-box" title="Nhập số điểm cho câu này (ví dụ: 0.25, 0.5, 1...)">
           <span class="q-points-label">Điểm:</span>
@@ -3937,10 +4115,46 @@ function createQuestionReviewCard(q, realIdx, type) {
 
     <div class="q-prompt-editable" contenteditable="true" data-index="${realIdx}" data-field="noiDung" style="white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(q.noiDung)}</div>
 
-    ${isTf ? renderTfOptionsPreview(q, realIdx) : renderMcOptionsPreview(q, realIdx)}
+    ${isTf ? renderTfOptionsPreview(q, realIdx) : (isSa ? renderShortAnswerPreview(q, realIdx) : renderMcOptionsPreview(q, realIdx))}
   `;
 
   return card;
+}
+
+function renderShortAnswerPreview(q, qIdx) {
+  const ansVal = q.dapAnDung || "";
+  const hasImage = !!q.hinhAnh;
+  return `
+    <div style="margin-top: 0.5rem;">
+      ${hasImage ? `
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 0.5rem; margin-bottom: 0.5rem;">
+          <img src="${q.hinhAnh}" alt="Ảnh minh họa Câu ${qIdx + 1}" style="max-height: 140px; max-width: 100%; object-fit: contain; border-radius: 6px; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Ảnh minh họa Câu ${qIdx + 1} (Trả lời ngắn)')">
+          <div style="display: flex; gap: 5px; margin-left: auto;">
+            <button type="button" class="btn-sa-paste-img" data-qidx="${qIdx}" style="background: #ecfdf5; border: 1px solid #10b981; color: #047857; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 5px; cursor: pointer;">📋 Dán đè</button>
+            <button type="button" class="btn-sa-browse-img" data-qidx="${qIdx}" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 5px; cursor: pointer;">🔄 Đổi ảnh</button>
+            <button type="button" class="btn-remove-sa-img" data-qidx="${qIdx}" style="background: #fee2e2; border: 1px solid #fca5a5; color: #dc2626; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 5px; cursor: pointer;">✕ Xóa ảnh</button>
+          </div>
+          <input type="file" class="sa-img-file-input" data-qidx="${qIdx}" accept="image/*" style="display: none;">
+        </div>
+      ` : `
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 0.4rem 0.7rem; margin-bottom: 0.45rem;">
+          <span style="font-size: 0.75rem; color: #64748b;">🖼️ Đính kèm hình ảnh minh họa cho câu này (tùy chọn)</span>
+          <div style="display: flex; gap: 5px;">
+            <button type="button" class="btn-sa-paste-img" data-qidx="${qIdx}" style="background: #ecfdf5; border: 1px solid #10b981; color: #047857; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; cursor: pointer;">📋 Dán ảnh (Ctrl+V)</button>
+            <button type="button" class="btn-sa-browse-img" data-qidx="${qIdx}" style="background: #ffffff; border: 1px solid #cbd5e1; color: #0284c7; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 5px; cursor: pointer;">📁 Chọn ảnh</button>
+          </div>
+          <input type="file" class="sa-img-file-input" data-qidx="${qIdx}" accept="image/*" style="display: none;">
+        </div>
+      `}
+      <div class="q-sa-answer-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
+          <label style="font-size: 0.8rem; font-weight: 800; color: #92400e;">✓ Đáp án chuẩn (Hệ thống tự động chấm):</label>
+          <span style="font-size: 0.72rem; color: #b45309;">Mẹo: Dùng dấu <code>|</code> nếu có nhiều đáp án đúng (VD: <code>12,5 | 12.5</code>)</span>
+        </div>
+        <input type="text" class="q-sa-answer-input" data-qidx="${qIdx}" value="${escapeHtml(ansVal)}" placeholder="Nhập đáp án ngắn đúng (VD: 25, 12.5, CPU, =SUM(A1:A5)...)">
+      </div>
+    </div>
+  `;
 }
 
 function renderMcOptionsPreview(q, qIdx) {
@@ -4014,21 +4228,24 @@ function renderTfOptionsPreview(q, qIdx) {
   return html;
 }
 
-function updateStats(total, mc, tf, essay, totalPoints) {
+function updateStats(total, mc, tf, sa, essay, totalPoints) {
   const elTotal = document.getElementById("statQuestionCount");
   const elMc = document.getElementById("statMcCount");
   const elTf = document.getElementById("statTfCount");
+  const elSa = document.getElementById("statSaCount");
   const elEssay = document.getElementById("statEssayCount");
   const elPoints = document.getElementById("statTotalPoints");
 
-  const mcCount = mc !== undefined ? mc : (parsedQuestions || []).filter(q => q.loaiCauHoi !== "true_false").length;
+  const mcCount = mc !== undefined ? mc : (parsedQuestions || []).filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer").length;
   const tfCount = tf !== undefined ? tf : (parsedQuestions || []).filter(q => q.loaiCauHoi === "true_false").length;
+  const saCount = sa !== undefined ? sa : (parsedQuestions || []).filter(q => q.loaiCauHoi === "short_answer").length;
   const essayCount = essay !== undefined ? essay : (parsedEssayQuestions || []).length;
-  const totalCount = total !== undefined ? total : (mcCount + tfCount + essayCount);
+  const totalCount = total !== undefined ? total : (mcCount + tfCount + saCount + essayCount);
 
   if (elTotal) elTotal.textContent = totalCount;
   if (elMc) elMc.textContent = mcCount;
   if (elTf) elTf.textContent = tfCount;
+  if (elSa) elSa.textContent = saCount;
   if (elEssay) elEssay.textContent = essayCount;
 
   if (elPoints) {
@@ -4458,6 +4675,95 @@ function attachPreviewEvents() {
     });
   });
 
+  // 5.5. Cập nhật đáp án và ảnh cho câu hỏi Trả lời ngắn
+  document.querySelectorAll(".q-sa-answer-input").forEach(inp => {
+    inp.addEventListener("input", (e) => {
+      const qIdx = parseInt(e.target.dataset.qidx);
+      if (parsedQuestions && parsedQuestions[qIdx]) {
+        parsedQuestions[qIdx].dapAnDung = e.target.value;
+      }
+    });
+    inp.addEventListener("blur", (e) => {
+      const qIdx = parseInt(e.target.dataset.qidx);
+      if (parsedQuestions && parsedQuestions[qIdx]) {
+        parsedQuestions[qIdx].dapAnDung = e.target.value.trim();
+        e.target.value = parsedQuestions[qIdx].dapAnDung;
+      }
+    });
+  });
+
+  document.querySelectorAll(".btn-sa-paste-img").forEach(btn => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const qIdx = parseInt(btn.dataset.qidx);
+      await pasteImageForShortAnswer(qIdx);
+    });
+  });
+
+  document.querySelectorAll(".btn-sa-browse-img").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const qIdx = btn.dataset.qidx;
+      const fileInp = document.querySelector(`.sa-img-file-input[data-qidx="${qIdx}"]`);
+      if (fileInp) fileInp.click();
+    });
+  });
+
+  document.querySelectorAll(".sa-img-file-input").forEach(inp => {
+    inp.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) {
+        const qIdx = parseInt(inp.dataset.qidx);
+        await handleAttachShortAnswerImage(file, qIdx);
+      }
+    });
+  });
+
+  document.querySelectorAll(".btn-remove-sa-img").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const qIdx = parseInt(btn.dataset.qidx);
+      const q = parsedQuestions ? parsedQuestions[qIdx] : null;
+      if (q) {
+        delete q.hinhAnh;
+        renderQuestionsPreview(parsedQuestions);
+        showToast("Đã xóa ảnh", `Đã xóa ảnh minh họa của Câu ${qIdx + 1}.`, "info", 2000);
+      }
+    });
+  });
+
+  // Hỗ trợ Ctrl+V trực tiếp vào nội dung câu Trả lời ngắn
+  document.querySelectorAll(".q-prompt-editable").forEach(el => {
+    el.addEventListener("paste", async (e) => {
+      const qIdx = parseInt(el.dataset.index);
+      const q = parsedQuestions ? parsedQuestions[qIdx] : null;
+      if (!q || q.loaiCauHoi !== "short_answer") return;
+      const cd = e.clipboardData || window.clipboardData;
+      if (!cd) return;
+      let imgFile = null;
+      if (cd.items) {
+        for (let i = 0; i < cd.items.length; i++) {
+          if (cd.items[i].type && cd.items[i].type.startsWith("image/")) {
+            imgFile = cd.items[i].getAsFile();
+            break;
+          }
+        }
+      }
+      if (!imgFile && cd.files && cd.files.length > 0) {
+        for (let i = 0; i < cd.files.length; i++) {
+          if (cd.files[i].type && cd.files[i].type.startsWith("image/")) {
+            imgFile = cd.files[i];
+            break;
+          }
+        }
+      }
+      if (imgFile) {
+        e.preventDefault();
+        await handleAttachShortAnswerImage(imgFile, qIdx);
+      }
+    });
+  });
+
   // 6. Xóa câu hỏi trắc nghiệm
   document.querySelectorAll(".btn-delete-q").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -4508,17 +4814,21 @@ function dividePointsForSection(partType) {
   let partName = "";
 
   if (partType === "mc") {
-    targetQuestions = (parsedQuestions || []).filter(q => q.loaiCauHoi !== "true_false");
+    targetQuestions = (parsedQuestions || []).filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
     inputElId = "inputTotalPointsPartI";
     partName = "Phần I (Trắc nghiệm nhiều lựa chọn)";
   } else if (partType === "tf") {
     targetQuestions = (parsedQuestions || []).filter(q => q.loaiCauHoi === "true_false");
     inputElId = "inputTotalPointsPartII";
     partName = "Phần II (Trắc nghiệm Đúng / Sai)";
+  } else if (partType === "sa") {
+    targetQuestions = (parsedQuestions || []).filter(q => q.loaiCauHoi === "short_answer");
+    inputElId = "inputTotalPointsPartSA";
+    partName = "Phần III (Trả lời ngắn)";
   } else if (partType === "essay") {
     targetQuestions = parsedEssayQuestions || [];
     inputElId = "inputTotalPointsPartIII";
-    partName = "Phần III (Tự luận)";
+    partName = "Tự luận";
   }
 
   const count = targetQuestions.length;
@@ -4565,7 +4875,7 @@ function dividePointsForSection(partType) {
   updateSectionPointsSum();
 
   showToast(
-    `Đã chia đều điểm ${partType === "mc" ? "Phần I" : (partType === "tf" ? "Phần II" : "Phần III")}`,
+    `Đã chia đều điểm ${partType === "mc" ? "Phần I" : (partType === "tf" ? "Phần II" : (partType === "sa" ? "Trả lời ngắn" : "Tự luận"))}`,
     `Đã chia đều ${actualSum} điểm cho ${count} câu (${eachPoint} đ/câu).`,
     "success",
     3500
@@ -4576,8 +4886,9 @@ function dividePointsForSection(partType) {
  * Tự động cập nhật tổng điểm hiển thị ở tiêu đề từng phần theo thời gian thực
  */
 function updateSectionPointsSum() {
-  const mcQuestions = (parsedQuestions || []).filter(q => q.loaiCauHoi !== "true_false");
+  const mcQuestions = (parsedQuestions || []).filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const tfQuestions = (parsedQuestions || []).filter(q => q.loaiCauHoi === "true_false");
+  const saQuestions = (parsedQuestions || []).filter(q => q.loaiCauHoi === "short_answer");
   const essayQuestions = parsedEssayQuestions || [];
 
   const inputI = document.getElementById("inputTotalPointsPartI");
@@ -4590,6 +4901,12 @@ function updateSectionPointsSum() {
   if (inputII && document.activeElement !== inputII) {
     const sumII = Math.round(tfQuestions.reduce((acc, q) => acc + (Number(q.diem) || 0), 0) * 100) / 100;
     inputII.value = sumII;
+  }
+
+  const inputSA = document.getElementById("inputTotalPointsPartSA");
+  if (inputSA && document.activeElement !== inputSA) {
+    const sumSA = Math.round(saQuestions.reduce((acc, q) => acc + (Number(q.diem) || 0), 0) * 100) / 100;
+    inputSA.value = sumSA;
   }
 
   const inputIII = document.getElementById("inputTotalPointsPartIII");
@@ -4606,6 +4923,7 @@ const btnAddManualQuestion = document.getElementById("btnAddManualQuestion");
 const addQuestionDropdownMenu = document.getElementById("addQuestionDropdownMenu");
 const btnAddMcQuestion = document.getElementById("btnAddMcQuestion");
 const btnAddTfQuestion = document.getElementById("btnAddTfQuestion");
+const btnAddShortAnswerQuestion = document.getElementById("btnAddShortAnswerQuestion");
 
 if (btnAddManualQuestion && addQuestionDropdownMenu) {
   btnAddManualQuestion.addEventListener("click", (e) => {
@@ -4635,6 +4953,14 @@ if (btnAddManualQuestion && addQuestionDropdownMenu) {
       addNewManualQuestion("true_false");
     });
   }
+
+  // 3. Thêm câu hỏi Trả lời ngắn
+  if (btnAddShortAnswerQuestion) {
+    btnAddShortAnswerQuestion.addEventListener("click", () => {
+      addQuestionDropdownMenu.style.display = "none";
+      addNewManualQuestion("short_answer");
+    });
+  }
 }
 
 function addNewManualQuestion(type = "multiple_choice") {
@@ -4653,6 +4979,14 @@ function addNewManualQuestion(type = "multiple_choice") {
         { key: "c", noiDung: "Mệnh đề phát biểu c...", dung: true },
         { key: "d", noiDung: "Mệnh đề phát biểu d...", dung: false }
       ]
+    };
+  } else if (type === "short_answer") {
+    newQ = {
+      id: currentTotal + 1,
+      noiDung: "Nội dung câu hỏi trả lời ngắn mới...",
+      loaiCauHoi: "short_answer",
+      diem: 0.5,
+      dapAnDung: ""
     };
   } else {
     newQ = {
@@ -4673,7 +5007,7 @@ function addNewManualQuestion(type = "multiple_choice") {
   parsedQuestions.push(newQ);
   renderQuestionsPreview(parsedQuestions);
 
-  const typeLabel = type === "true_false" ? "Đúng / Sai" : "Nhiều lựa chọn";
+  const typeLabel = type === "true_false" ? "Đúng / Sai" : (type === "short_answer" ? "Trả lời ngắn" : "Nhiều lựa chọn");
   showToast("Đã thêm câu hỏi", `Đã thêm Câu ${newQ.id} (${typeLabel}) vào đề thi.`, "success", 2000);
 
   // Cuộn mượt đến câu hỏi vừa thêm để giáo viên chỉnh sửa ngay
@@ -5421,6 +5755,21 @@ function previewExamModal(maDe) {
             </tbody>
           </table>
         `;
+      } else if (q.loaiCauHoi === "short_answer") {
+        qDiv.innerHTML = `
+          <div style="margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span style="background: #fffbeb; color: #b45309; border: 1.5px solid #fde68a; font-size: 0.78rem; font-weight: 800; padding: 0.2rem 0.6rem; border-radius: 6px;">TRẢ LỜI NGẮN</span>
+              <strong style="color: #0f172a; font-size: 1.05rem; font-weight: 800;">Câu ${idx + 1}</strong>
+            </div>
+            <span style="font-size: 0.82rem; font-weight: 800; color: #1d4ed8; background: #eff6ff; border: 1.5px solid #bfdbfe; padding: 0.2rem 0.65rem; border-radius: 6px;">${qDiem} đ</span>
+          </div>
+          <div style="font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.55; margin-bottom: 0.75rem; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(q.noiDung))}</div>
+          ${q.hinhAnh ? `<div style="margin-bottom: 0.75rem; text-align: center;"><img src="${q.hinhAnh}" alt="Ảnh Câu ${idx + 1}" style="max-height: 200px; max-width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình ảnh Câu ${idx + 1}')"></div>` : ''}
+          <div style="padding: 0.65rem 0.9rem; border-radius: 8px; background: #ecfdf5; border: 1.5px solid #16a34a; color: #065f46; font-weight: 700; font-size: 0.92rem;">
+            ★ Đáp án đúng chuẩn: <span style="color: #047857; font-size: 0.98rem;">${escapeHtml(q.dapAnDung || "(Chưa nhập đáp án)")}</span>
+          </div>
+        `;
       } else {
         qDiv.innerHTML = `
           <div style="margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: gap; gap: 0.5rem;">
@@ -5651,8 +6000,9 @@ async function generateDocxWithLibrary(examData, rawQuestions, essayQuestions) {
   const thoiGian = examData.thoiGian || 45;
   const maDe = examData.maDe || "DE_01";
 
-  const mcQuestions = rawQuestions.filter(q => q.loaiCauHoi !== "true_false");
+  const mcQuestions = rawQuestions.filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const tfQuestions = rawQuestions.filter(q => q.loaiCauHoi === "true_false");
+  const saQuestions = rawQuestions.filter(q => q.loaiCauHoi === "short_answer");
 
   const children = [];
 
@@ -5808,12 +6158,42 @@ async function generateDocxWithLibrary(examData, rawQuestions, essayQuestions) {
     });
   }
 
-  // --- PHẦN III: TỰ LUẬN ---
-  if (essayQuestions.length > 0) {
+  // --- PHẦN III: CÂU HỎI TRẢ LỜI NGẮN ---
+  if (saQuestions.length > 0) {
     children.push(new Paragraph({
       spacing: { before: 180, after: 80 },
       children: [
-        new TextRun({ text: "PHẦN III. Câu hỏi tự luận.", bold: true, font: fontName, size: fontSizeTitle }),
+        new TextRun({ text: "PHẦN III. Câu trắc nghiệm trả lời ngắn.", bold: true, font: fontName, size: fontSizeTitle }),
+        new TextRun({ text: ` Thí sinh trả lời từ câu 1 đến câu ${saQuestions.length}. Thí sinh điền kết quả vào ô trả lời.`, italic: true, font: fontName, size: fontSizeBase })
+      ]
+    }));
+
+    saQuestions.forEach((q, idx) => {
+      const qNum = idx + 1;
+      const pts = q.diem !== undefined ? ` (${q.diem} điểm)` : "";
+      children.push(new Paragraph({
+        spacing: { before: 100, after: 40 },
+        children: [
+          new TextRun({ text: `Câu ${qNum}: `, bold: true, font: fontName, size: fontSizeBase }),
+          new TextRun({ text: q.noiDung || "", font: fontName, size: fontSizeBase }),
+          pts ? new TextRun({ text: pts, italic: true, font: fontName, size: fontSizeSmall, color: "666666" }) : new TextRun({ text: "" })
+        ]
+      }));
+      children.push(new Paragraph({
+        spacing: { before: 20, after: 60 },
+        indent: { left: 360 },
+        children: [new TextRun({ text: "Đáp án: ........................................", italic: true, font: fontName, size: fontSizeBase, color: "555555" })]
+      }));
+    });
+  }
+
+  // --- PHẦN TỰ LUẬN ---
+  if (essayQuestions.length > 0) {
+    const essayRoman = saQuestions.length > 0 ? "PHẦN IV." : "PHẦN III.";
+    children.push(new Paragraph({
+      spacing: { before: 180, after: 80 },
+      children: [
+        new TextRun({ text: `${essayRoman} Câu hỏi tự luận.`, bold: true, font: fontName, size: fontSizeTitle }),
         new TextRun({ text: " Thí sinh trình bày chi tiết lời giải vào giấy kiểm tra.", italic: true, font: fontName, size: fontSizeBase })
       ]
     }));
@@ -5988,11 +6368,72 @@ async function generateDocxWithLibrary(examData, rawQuestions, essayQuestions) {
     children.push(tfTable);
   }
 
-  // ĐÁP ÁN & THANG ĐIỂM PHẦN III (TỰ LUẬN)
-  if (essayQuestions.length > 0) {
+  // BẢNG ĐÁP ÁN PHẦN III (TRẢ LỜI NGẮN)
+  if (saQuestions.length > 0) {
     children.push(new Paragraph({
       spacing: { before: 160, after: 70 },
-      children: [new TextRun({ text: "3. HƯỚNG DẪN CHẤM PHẦN III (TỰ LUẬN)", bold: true, font: fontName, size: fontSizeTitle })]
+      children: [new TextRun({ text: "3. ĐÁP ÁN PHẦN III (CÂU TRẢ LỜI NGẮN)", bold: true, font: fontName, size: fontSizeTitle })]
+    }));
+
+    const saRows = [
+      new TableRow({
+        children: [
+          new TableCell({
+            borders: tableBorders,
+            width: { size: 18, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: "F1F5F9" },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Câu", bold: true, font: fontName, size: fontSizeHeader })] })]
+          }),
+          new TableCell({
+            borders: tableBorders,
+            width: { size: 64, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: "F1F5F9" },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Đáp án đúng chuẩn", bold: true, font: fontName, size: fontSizeHeader })] })]
+          }),
+          new TableCell({
+            borders: tableBorders,
+            width: { size: 18, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: "F1F5F9" },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Điểm", bold: true, font: fontName, size: fontSizeHeader })] })]
+          })
+        ]
+      })
+    ];
+
+    saQuestions.forEach((q, idx) => {
+      const qNum = idx + 1;
+      const pts = q.diem !== undefined ? `${q.diem} đ` : "0.5 đ";
+      saRows.push(new TableRow({
+        children: [
+          new TableCell({
+            borders: tableBorders,
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: `Câu ${qNum}`, bold: true, font: fontName, size: fontSizeBase })] })]
+          }),
+          new TableCell({
+            borders: tableBorders,
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(q.dapAnDung || ""), bold: true, font: fontName, size: fontSizeBase, color: "b45309" })] })]
+          }),
+          new TableCell({
+            borders: tableBorders,
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: pts, bold: true, font: fontName, size: fontSizeBase, color: "059669" })] })]
+          })
+        ]
+      }));
+    });
+
+    children.push(new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: tableBorders,
+      rows: saRows
+    }));
+  }
+
+  // ĐÁP ÁN & THANG ĐIỂM PHẦN TỰ LUẬN
+  if (essayQuestions.length > 0) {
+    const essayKeyNum = saQuestions.length > 0 ? "4. HƯỚNG DẪN CHẤM PHẦN IV (TỰ LUẬN)" : "3. HƯỚNG DẪN CHẤM PHẦN III (TỰ LUẬN)";
+    children.push(new Paragraph({
+      spacing: { before: 160, after: 70 },
+      children: [new TextRun({ text: essayKeyNum, bold: true, font: fontName, size: fontSizeTitle })]
     }));
 
     const essayRows = [
@@ -6071,8 +6512,9 @@ function generateDocxHtmlFallback(examData, rawQuestions, essayQuestions, fileNa
   const thoiGian = examData.thoiGian || 45;
   const maDe = examData.maDe || "DE_01";
 
-  const mcQuestions = rawQuestions.filter(q => q.loaiCauHoi !== "true_false");
+  const mcQuestions = rawQuestions.filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const tfQuestions = rawQuestions.filter(q => q.loaiCauHoi === "true_false");
+  const saQuestions = rawQuestions.filter(q => q.loaiCauHoi === "short_answer");
 
   let html = `
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
@@ -6192,11 +6634,29 @@ function generateDocxHtmlFallback(examData, rawQuestions, essayQuestions, fileNa
     });
   }
 
-  // Phần III
-  if (essayQuestions.length > 0) {
+  // Phần III: Trả lời ngắn
+  if (saQuestions.length > 0) {
     html += `
       <div style="margin-top: 14pt; margin-bottom: 6pt;">
-        <strong style="font-size: 13pt;">PHẦN III. Câu hỏi tự luận.</strong>
+        <strong style="font-size: 13pt;">PHẦN III. Câu trắc nghiệm trả lời ngắn.</strong>
+        <em>Thí sinh trả lời từ câu 1 đến câu ${saQuestions.length}. Thí sinh điền kết quả vào ô trả lời.</em>
+      </div>
+    `;
+
+    saQuestions.forEach((q, idx) => {
+      const qNum = idx + 1;
+      const pts = q.diem !== undefined ? ` <em>(${q.diem} điểm)</em>` : "";
+      html += `<div class="q-title"><strong>Câu ${qNum}:</strong> ${q.noiDung || ""}${pts}</div>`;
+      html += `<div class="opt-item"><em>Đáp án: ........................................</em></div>`;
+    });
+  }
+
+  // Phần Tự luận
+  if (essayQuestions.length > 0) {
+    const essayRomanHtml = saQuestions.length > 0 ? "PHẦN IV." : "PHẦN III.";
+    html += `
+      <div style="margin-top: 14pt; margin-bottom: 6pt;">
+        <strong style="font-size: 13pt;">${essayRomanHtml} Câu hỏi tự luận.</strong>
         <em>Thí sinh trình bày chi tiết lời giải vào giấy kiểm tra.</em>
       </div>
     `;
@@ -6261,9 +6721,33 @@ function generateDocxHtmlFallback(examData, rawQuestions, essayQuestions, fileNa
     html += `</table>`;
   }
 
-  // Bảng đáp án Phần III
+  // Bảng đáp án Phần Trả lời ngắn
+  if (saQuestions.length > 0) {
+    html += `<div style="font-weight: bold; margin-top: 12pt; margin-bottom: 6pt;">3. ĐÁP ÁN PHẦN III (CÂU TRẢ LỜI NGẮN)</div>`;
+    html += `
+      <table class="border-table">
+        <tr>
+          <th style="width: 18%;">Câu</th>
+          <th style="width: 64%;">Đáp án đúng chuẩn</th>
+          <th style="width: 18%;">Điểm</th>
+        </tr>
+    `;
+    saQuestions.forEach((q, idx) => {
+      html += `
+        <tr>
+          <td><strong>Câu ${idx + 1}</strong></td>
+          <td style="font-weight: bold; color: #b45309;">${escapeHtml(q.dapAnDung || "")}</td>
+          <td style="font-weight: bold; color: #059669;">${q.diem !== undefined ? `${q.diem} đ` : "0.5 đ"}</td>
+        </tr>
+      `;
+    });
+    html += `</table>`;
+  }
+
+  // Bảng đáp án Phần Tự luận
   if (essayQuestions.length > 0) {
-    html += `<div style="font-weight: bold; margin-top: 12pt; margin-bottom: 6pt;">3. HƯỚNG DẪN CHẤM PHẦN III (TỰ LUẬN)</div>`;
+    const essayKeyTitle = saQuestions.length > 0 ? "4. HƯỚNG DẪN CHẤM PHẦN IV (TỰ LUẬN)" : "3. HƯỚNG DẪN CHẤM PHẦN III (TỰ LUẬN)";
+    html += `<div style="font-weight: bold; margin-top: 12pt; margin-bottom: 6pt;">${essayKeyTitle}</div>`;
     html += `
       <table class="border-table">
         <tr>
@@ -8501,6 +8985,34 @@ function openStudentDetailModal(record) {
           </table>
           <div style="font-size: 0.78rem; color: #64748b; font-style: italic; margin-top: 0.4rem;">
             * Thang điểm Bộ GD&ĐT: Đúng 1 ý = 10% | 2 ý = 25% | 3 ý = 50% | 4 ý = 100% số điểm câu.
+          </div>
+        `;
+      } else if (item.loai === "short_answer") {
+        // --- CÂU HỎI TRẢ LỜI NGẮN ---
+        const studentSaAns = (item.traLoi && item.traLoi !== "Chưa trả lời" && item.traLoi !== "Chưa chọn") ? item.traLoi : "";
+        const correctSaAns = item.dapAnDung || qObj?.dapAnDung || "";
+        qCard.innerHTML = `
+          <div class="review-header-flex">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span class="review-q-badge" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">Trả lời ngắn</span>
+              <strong style="color: #0f172a; font-size: 0.95rem;">Câu ${item.qId}</strong>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span class="review-score-tag ${item.dung ? 'correct' : 'incorrect'}">
+                ${item.dung ? `✔ Chính xác (+${item.diemDat !== undefined ? item.diemDat : qPoints}/${qPoints} đ)` : `✘ Chưa đúng (0/${qPoints} đ)`}
+              </span>
+            </div>
+          </div>
+          <div class="review-q-prompt"><strong>Nội dung:</strong> ${escapeHtml(qPrompt)}</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.9rem;">
+            <div>
+              <span style="color: #64748b; font-size: 0.8rem; display: block;">Thí sinh trả lời:</span>
+              <strong style="color: ${item.dung ? '#16a34a' : '#dc2626'}; font-size: 0.98rem;">${studentSaAns ? escapeHtml(studentSaAns) : '<em style="color:#94a3b8;">(Chưa nhập)</em>'}</strong>
+            </div>
+            <div>
+              <span style="color: #64748b; font-size: 0.8rem; display: block;">Đáp án chuẩn:</span>
+              <strong style="color: #059669; font-size: 0.98rem;">${escapeHtml(correctSaAns)}</strong>
+            </div>
           </div>
         `;
       } else {

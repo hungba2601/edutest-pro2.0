@@ -34,7 +34,7 @@
 
   <!-- Style CSS -->
   <link rel="stylesheet" href="css/style.css?v=2.2">
-  <link rel="stylesheet" href="css/teacher.css?v=9.1">
+  <link rel="stylesheet" href="css/teacher.css?v=9.2">
   <link rel="stylesheet" href="css/bg_music.css?v=2.0">
 </head>
 
@@ -716,6 +716,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
                   Tổng câu: <strong id="statQuestionCount">0</strong> |
                   Trắc nghiệm: <strong id="statMcCount">0</strong> |
                   Đúng/Sai: <strong id="statTfCount">0</strong> |
+                  Trả lời ngắn: <strong id="statSaCount" style="color: #d97706;">0</strong> |
                   Tự luận: <strong id="statEssayCount" style="color: #059669;">0</strong> |
                   Tổng điểm: <strong id="statTotalPoints" style="color: #2563eb;">0 đ</strong>
                 </p>
@@ -775,8 +776,15 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
                         <div class="q-menu-item-desc">4 ý a, b, c, d (chấm % điểm)</div>
                       </div>
                     </button>
+                    <button type="button" class="add-q-menu-item" id="btnAddShortAnswerQuestion">
+                      <span class="q-menu-item-badge" style="background: #fef3c7; color: #b45309;">Phần III</span>
+                      <div class="q-menu-item-info">
+                        <div class="q-menu-item-title">Câu Trả Lời Ngắn</div>
+                        <div class="q-menu-item-desc">HS nhập đáp án ngắn, tự động chấm</div>
+                      </div>
+                    </button>
                     <button type="button" class="add-q-menu-item" id="btnAddEssayQuestion">
-                      <span class="q-menu-item-badge" style="background: #d1fae5; color: #047857;">Phần III</span>
+                      <span class="q-menu-item-badge" style="background: #d1fae5; color: #047857;">Tự luận</span>
                       <div class="q-menu-item-info">
                         <div class="q-menu-item-title">Câu hỏi Tự Luận</div>
                         <div class="q-menu-item-desc">Học sinh gõ bài làm, GV chấm tay</div>
@@ -3489,7 +3497,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
   </div>
 
   <!-- Dữ liệu mã nguồn Teacher_Code.gs chuẩn 5 Sheet hỗ trợ sao chép 1 chạm -->
-  <script src="js/gas_code_content.js?v=4.9"></script>
+  <script src="js/gas_code_content.js?v=5.0"></script>
   <!-- Background Music (Love Story, Sealed With a Kiss & Woman in Love 30%) -->
   <script src="js/bg_music.js?v=2.6"></script>
   <!-- Script đồng bộ thanh Bottom Navigation Tabs mượt mà trên mobile -->
@@ -3831,7 +3839,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
     </div>
   </div>
 
-  <script src="js/teacher.js?v=14.5"></script>
+  <script src="js/teacher.js?v=14.6"></script>
 </body>
 
 </html>

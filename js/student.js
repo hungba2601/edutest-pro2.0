@@ -1620,11 +1620,13 @@ function proceedIntoExamRoom(exam, isProctoring = false) {
   // - Phần III (Tự luận): KHÔNG ĐẢO, giữ nguyên thứ tự
   // ==========================================================================
   const rawQuestions = JSON.parse(JSON.stringify(exam.cauHoi || []));
-  const rawPart1 = rawQuestions.filter(q => q.loaiCauHoi !== "true_false");
+  const rawPart1 = rawQuestions.filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const rawPart2 = rawQuestions.filter(q => q.loaiCauHoi === "true_false");
+  const rawPartSa = rawQuestions.filter(q => q.loaiCauHoi === "short_answer");
 
   const shuffledPart1 = shuffleArray(rawPart1);
   const shuffledPart2 = shuffleArray(rawPart2);
+  const shuffledPartSa = shuffleArray(rawPartSa);
 
   // Đánh số thứ tự hiển thị tuần tự cho học sinh
   let runningIndex = 1;
@@ -1634,8 +1636,11 @@ function proceedIntoExamRoom(exam, isProctoring = false) {
   shuffledPart2.forEach(q => {
     q.displayIndex = runningIndex++;
   });
+  shuffledPartSa.forEach(q => {
+    q.displayIndex = runningIndex++;
+  });
 
-  const finalExamQuestions = [...shuffledPart1, ...shuffledPart2];
+  const finalExamQuestions = [...shuffledPart1, ...shuffledPart2, ...shuffledPartSa];
 
   // Tạo đối tượng phiên thi riêng của học sinh (Tự luận giữ nguyên 100%)
   activeExam = {
@@ -1780,8 +1785,9 @@ function renderExamQuestions(questions, essayData) {
     return;
   }
 
-  const part1Questions = questions.filter(q => q.loaiCauHoi !== "true_false");
+  const part1Questions = questions.filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const part2Questions = questions.filter(q => q.loaiCauHoi === "true_false");
+  const partSaQuestions = questions.filter(q => q.loaiCauHoi === "short_answer");
 
   // ==========================================
   // PHẦN I: TRẮC NGHIỆM NHIỀU LỰA CHỌN
@@ -1860,15 +1866,54 @@ function renderExamQuestions(questions, essayData) {
   }
 
   // ==========================================
-  // PHẦN III: TỰ LUẬN
+  // PHẦN III: CÂU HỎI TRẢ LỜI NGẮN
+  // ==========================================
+  if (partSaQuestions.length > 0) {
+    const pSaHdr = document.createElement("div");
+    pSaHdr.className = "student-section-header part-sa";
+    pSaHdr.innerHTML = `
+      <div class="section-hdr-left">
+        <div class="section-hdr-title">PHẦN III: CÂU HỎI TRẮC NGHIỆM TRẢ LỜI NGẮN</div>
+        <div class="section-hdr-desc">Thí sinh điền ngắn gọn đáp án (số hoặc cụm từ ngắn) vào ô trả lời bên dưới mỗi câu hỏi</div>
+      </div>
+      <div class="section-hdr-badge">${partSaQuestions.length} câu</div>
+    `;
+    container.appendChild(pSaHdr);
+
+    partSaQuestions.forEach((q, idx) => {
+      const qId = q.id;
+      const displayNum = q.displayIndex || (part1Questions.length + part2Questions.length + idx + 1);
+      const card = document.createElement("div");
+      card.className = "exam-q-card";
+      card.id = `q_card_${qId}`;
+      const qPoints = q.diem !== undefined ? q.diem : 0.5;
+
+      card.innerHTML = `
+        <div class="exam-q-header">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="q-badge-num">Câu ${displayNum}</span>
+            <span class="q-badge-points" style="background: #fffbeb; color: #b45309; border-color: #fde68a;">${qPoints} điểm</span>
+          </div>
+          <span class="q-badge-type" style="background: #fef3c7; color: #b45309; border-color: #fde68a;">Trả lời ngắn</span>
+        </div>
+        <div class="exam-q-title">${escapeHtml(q.noiDung)}</div>
+        ${renderStudentShortAnswerCard(q, qId)}
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  // ==========================================
+  // PHẦN TỰ LUẬN
   // ==========================================
   if (essayList.length > 0 || (essayData && essayData.linkForm)) {
+    const essayPartLabel = partSaQuestions.length > 0 ? "PHẦN IV" : "PHẦN III";
     const p3Hdr = document.createElement("div");
     p3Hdr.className = "student-section-header part-3";
     p3Hdr.id = "studentPart3Header";
     p3Hdr.innerHTML = `
       <div class="section-hdr-left">
-        <div class="section-hdr-title">PHẦN III: CÂU HỎI TỰ LUẬN</div>
+        <div class="section-hdr-title">${essayPartLabel}: CÂU HỎI TỰ LUẬN</div>
         <div class="section-hdr-desc">Thí sinh đọc kỹ đề bài và nhập trực tiếp câu trả lời / lời giải vào các ô văn bản bên dưới</div>
       </div>
       <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
@@ -2004,8 +2049,42 @@ function renderStudentTfCard(q, qId) {
   return html;
 }
 
+// Trả lời ngắn (HS nhập đáp án ngắn)
+function renderStudentShortAnswerCard(q, qId) {
+  const savedVal = (studentAnswers && studentAnswers[qId] && typeof studentAnswers[qId] === "string") ? studentAnswers[qId] : "";
+  const hasImg = !!q.hinhAnh;
+  return `
+    ${hasImg ? `
+      <div style="text-align: center; margin: 0.65rem 0; background: #f8fafc; border-radius: 8px; padding: 6px; border: 1.5px solid #e2e8f0;">
+        <img src="${q.hinhAnh}" alt="Hình minh họa Câu ${qId}" style="max-height: 240px; max-width: 100%; border-radius: 6px; object-fit: contain; cursor: zoom-in;" onclick="window.openStudentImageModal && window.openStudentImageModal(this.src, 'Hình minh họa Câu ${qId}')" title="Bấm vào để phóng to hình ảnh">
+      </div>
+    ` : ''}
+    <div class="student-sa-input-wrap">
+      <label for="sa_input_${qId}" style="font-size: 0.85rem; font-weight: 700; color: #92400e; display: flex; align-items: center; gap: 5px;">
+        <span>✍️ Nhập câu trả lời ngắn của bạn:</span>
+      </label>
+      <input type="text" id="sa_input_${qId}" class="student-sa-input ${savedVal.trim() ? 'is-filled' : ''}" data-qid="${qId}" value="${escapeHtml(savedVal)}" placeholder="Gõ đáp án ngắn vào đây (VD: 12.5, 20, CPU...)" spellcheck="false" autocomplete="off" autocapitalize="off">
+    </div>
+  `;
+}
+
 // Bắt sự kiện người dùng chọn đáp án & nhập tự luận
 function attachStudentAnswerEvents() {
+  // Câu Trả Lời Ngắn
+  document.querySelectorAll(".student-sa-input").forEach(inp => {
+    inp.addEventListener("input", (e) => {
+      const qId = e.target.dataset.qid;
+      const val = e.target.value;
+      studentAnswers[qId] = val;
+      if (val.trim().length > 0) {
+        e.target.classList.add("is-filled");
+        markPaletteAnswered(qId, true);
+      } else {
+        e.target.classList.remove("is-filled");
+        markPaletteAnswered(qId, false);
+      }
+    });
+  });
   // Trắc nghiệm 4 lựa chọn
   document.querySelectorAll(".student-option-label input[type='radio']").forEach(radio => {
     radio.addEventListener("change", (e) => {
@@ -2208,13 +2287,14 @@ function renderQuestionPalette(questions, essayData) {
   const grid = document.getElementById("paletteGrid");
   grid.innerHTML = "";
 
-  const part1Questions = questions.filter(q => q.loaiCauHoi !== "true_false");
+  const part1Questions = questions.filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const part2Questions = questions.filter(q => q.loaiCauHoi === "true_false");
+  const partSaQuestions = questions.filter(q => q.loaiCauHoi === "short_answer");
   const essayList = getExamEssayQuestions(essayData || (activeExam ? activeExam.tuLuan : null));
 
   // 1. Render câu hỏi Phần I
   if (part1Questions.length > 0) {
-    if (part2Questions.length > 0 || essayList.length > 0) {
+    if (part2Questions.length > 0 || partSaQuestions.length > 0 || essayList.length > 0) {
       const title = document.createElement("div");
       title.className = "palette-section-title";
       title.textContent = "Phần I: Trắc nghiệm";
@@ -2240,7 +2320,7 @@ function renderQuestionPalette(questions, essayData) {
 
   // 2. Render câu hỏi Phần II
   if (part2Questions.length > 0) {
-    if (part1Questions.length > 0 || essayList.length > 0) {
+    if (part1Questions.length > 0 || partSaQuestions.length > 0 || essayList.length > 0) {
       const title = document.createElement("div");
       title.className = "palette-section-title";
       title.textContent = "Phần II: Đúng/Sai";
@@ -2264,11 +2344,40 @@ function renderQuestionPalette(questions, essayData) {
     });
   }
 
-  // 3. Render câu hỏi Phần III (Tự luận)
+  // 2.5. Render câu hỏi Phần III (Trả lời ngắn)
+  if (partSaQuestions.length > 0) {
+    const title = document.createElement("div");
+    title.className = "palette-section-title";
+    title.textContent = "Phần III: Trả lời ngắn";
+    grid.appendChild(title);
+
+    partSaQuestions.forEach((q, idx) => {
+      const qId = q.id;
+      const displayNum = q.displayIndex || (part1Questions.length + part2Questions.length + idx + 1);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "palette-btn";
+      btn.id = `palette_btn_${qId}`;
+      btn.textContent = displayNum;
+      btn.title = `Câu hỏi Trả lời ngắn số ${displayNum}`;
+      btn.addEventListener("click", () => {
+        closeMobilePalette();
+        const targetCard = document.getElementById(`q_card_${qId}`);
+        if (targetCard) {
+          targetCard.scrollIntoView({ behavior: "smooth", block: "start" });
+          const inp = targetCard.querySelector("input.student-sa-input");
+          if (inp) inp.focus();
+        }
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  // 3. Render câu hỏi Tự luận
   if (essayList.length > 0) {
     const title = document.createElement("div");
     title.className = "palette-section-title";
-    title.textContent = "Phần III: Tự luận";
+    title.textContent = partSaQuestions.length > 0 ? "Phần IV: Tự luận" : "Phần III: Tự luận";
     grid.appendChild(title);
 
     essayList.forEach((item, idx) => {
@@ -2340,8 +2449,9 @@ function checkExamCompletionStatus() {
   let fullyAnsweredCount = 0;
   const totalQuestionsCount = questions.length + essayList.length;
 
-  const part1Questions = questions.filter(q => q.loaiCauHoi !== "true_false");
+  const part1Questions = questions.filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const part2Questions = questions.filter(q => q.loaiCauHoi === "true_false");
+  const partSaQuestions = questions.filter(q => q.loaiCauHoi === "short_answer");
 
   // 1. Kiểm tra Phần I: Trắc nghiệm 4 lựa chọn
   part1Questions.forEach((q, idx) => {
@@ -2398,7 +2508,28 @@ function checkExamCompletionStatus() {
     }
   });
 
-  // 3. Kiểm tra Phần III: Tự luận (nếu đề có câu hỏi tự luận)
+  // 2.5. Kiểm tra Phần III: Trả lời ngắn
+  partSaQuestions.forEach((q, idx) => {
+    const qId = q.id;
+    const displayNum = q.displayIndex || (part1Questions.length + part2Questions.length + idx + 1);
+    const userAns = studentAnswers[qId];
+
+    if (!userAns || typeof userAns !== "string" || !userAns.trim()) {
+      incompleteItems.push({
+        type: "sa",
+        qId: qId,
+        cardId: `q_card_${qId}`,
+        title: `Phần III - Câu ${displayNum} (Trả lời ngắn)`,
+        description: "Chưa nhập câu trả lời ngắn",
+        sectionBadge: "Trả lời ngắn"
+      });
+    } else {
+      fullyAnsweredCount++;
+    }
+  });
+
+  // 3. Kiểm tra Tự luận (nếu đề có câu hỏi tự luận)
+  const essayPartText = partSaQuestions.length > 0 ? "Phần IV" : "Phần III";
   essayList.forEach((item, idx) => {
     const essayId = item.id || (idx + 1);
     const ans = studentEssayAnswers[essayId];
@@ -2408,7 +2539,7 @@ function checkExamCompletionStatus() {
         type: "essay",
         qId: essayId,
         cardId: `essay_card_${essayId}`,
-        title: `Phần III - Câu tự luận ${essayId}`,
+        title: `${essayPartText} - Câu tự luận ${essayId}`,
         description: "Chưa nhập nội dung bài làm tự luận",
         sectionBadge: "Tự luận"
       });
@@ -3037,6 +3168,37 @@ function parseBooleanVal(val) {
 }
 
 // Chấm điểm cục bộ khi offline
+/**
+ * Chuẩn hóa và so sánh đáp án Trả lời ngắn (hỗ trợ nhiều đáp án cách bởi '|', không phân biệt hoa thường, dấu phẩy/chấm thập phân)
+ */
+function isShortAnswerMatch(userAns, expectedAns) {
+  const actualRaw = String(userAns || "").trim();
+  const expectedRaw = String(expectedAns || "").trim();
+  if (!actualRaw || !expectedRaw) return false;
+
+  const normText = (str) => String(str || "").trim().replace(/\s+/g, " ").toLowerCase();
+  const normFormula = (str) => normText(str).replace(/\s*([():,;+\-*/=])\s*/g, "$1");
+  const parseNum = (str) => {
+    const cleaned = String(str || "").trim().replace(/\s+/g, "").replace(",", ".");
+    if (!/^[-+]?\d+(?:\.\d+)?$/.test(cleaned)) return null;
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const actualText = normText(actualRaw);
+  const actualFormula = normFormula(actualRaw);
+  const actualNum = parseNum(actualRaw);
+
+  const candidates = expectedRaw.split(/\s*\|\s*|\r?\n/).map(c => c.trim()).filter(Boolean);
+  for (const cand of candidates) {
+    if (normText(cand) === actualText) return true;
+    if (normFormula(cand) === actualFormula) return true;
+    const candNum = parseNum(cand);
+    if (actualNum !== null && candNum !== null && Math.abs(actualNum - candNum) < 1e-9) return true;
+  }
+  return false;
+}
+
 function gradeExamLocally(exam, userAnswers) {
   const questions = exam.cauHoi || [];
   let totalScore = 0;
@@ -3098,6 +3260,24 @@ function gradeExamLocally(exam, userAnswers) {
         diemDat: Math.round(earnedPoints * 100) / 100,
         diemToiDa: qPoints,
         chiTietY: subItemResults
+      });
+    } else if (q.loaiCauHoi === "short_answer") {
+      const correctKey = q.dapAnDung || q._answerKey || "";
+      const isCorrect = isShortAnswerMatch(userAns, correctKey);
+      const earnedPoints = isCorrect ? qPoints : 0;
+      totalScore += earnedPoints;
+
+      if (isCorrect) correctCount++;
+      else incorrectCount++;
+
+      detailedResults.push({
+        qId: qId,
+        loai: "short_answer",
+        traLoi: (userAns && String(userAns).trim()) ? String(userAns).trim() : "Chưa trả lời",
+        dapAnDung: correctKey,
+        dung: isCorrect,
+        diemDat: earnedPoints,
+        diemToiDa: qPoints
       });
     } else {
       const correctKey = q.dapAnDung || q._answerKey || "";
@@ -3684,7 +3864,7 @@ async function openExamReviewFromDashboard(exam, buttonElem) {
             });
           }
         } else {
-          if (item.traLoi !== undefined && item.traLoi !== null && item.traLoi !== "Chưa chọn") {
+          if (item.traLoi !== undefined && item.traLoi !== null && item.traLoi !== "Chưa chọn" && item.traLoi !== "Chưa trả lời") {
             studentAnswers[qId] = item.traLoi;
           }
         }
@@ -3837,8 +4017,9 @@ function openExamReviewModal() {
 
   const questions = activeExam.cauHoi || [];
   const detailedList = lastExamResult.chiTietKetQua || [];
-  const part1Questions = questions.filter(q => q.loaiCauHoi !== "true_false");
+  const part1Questions = questions.filter(q => q.loaiCauHoi !== "true_false" && q.loaiCauHoi !== "short_answer");
   const part2Questions = questions.filter(q => q.loaiCauHoi === "true_false");
+  const partSaQuestions = questions.filter(q => q.loaiCauHoi === "short_answer");
   let essayList = getExamEssayQuestions(activeExam.tuLuan);
   if (essayList.length === 0 && Array.isArray(lastExamResult.baiLamTuLuan) && lastExamResult.baiLamTuLuan.length > 0) {
     essayList = lastExamResult.baiLamTuLuan;
@@ -3946,8 +4127,25 @@ function openExamReviewModal() {
     part2Questions.forEach(q => renderReviewQuestionCard(q, detailedList, modalBody));
   }
 
-  // Render Phần III Tự luận trong modal (Chỉ hiển thị khi đề thi thực sự có phần tự luận)
+  // Render Phần III Trả lời ngắn trong modal
+  if (partSaQuestions.length > 0) {
+    const pSaHdr = document.createElement("div");
+    pSaHdr.className = "student-section-header part-sa";
+    pSaHdr.style.margin = "1.25rem 0 0.75rem";
+    pSaHdr.innerHTML = `
+      <div class="section-hdr-left">
+        <div class="section-hdr-title">PHẦN III: TRẮC NGHIỆM TRẢ LỜI NGẮN</div>
+      </div>
+      <div class="section-hdr-badge">${partSaQuestions.length} câu</div>
+    `;
+    modalBody.appendChild(pSaHdr);
+
+    partSaQuestions.forEach(q => renderReviewQuestionCard(q, detailedList, modalBody));
+  }
+
+  // Render Phần Tự luận trong modal (Chỉ hiển thị khi đề thi thực sự có phần tự luận)
   if (hasEssayPart && essayList.length > 0) {
+    const essayReviewLabel = partSaQuestions.length > 0 ? "PHẦN IV" : "PHẦN III";
     const p3Hdr = document.createElement("div");
     p3Hdr.className = "student-section-header part-3";
     p3Hdr.style.margin = "1.25rem 0 0.75rem";
@@ -3956,7 +4154,7 @@ function openExamReviewModal() {
       : `Bài làm tự luận của bạn sẽ được giáo viên chấm thủ công. Bên dưới có hiển thị đáp án đúng để bạn ôn tập, học bài.`;
     p3Hdr.innerHTML = `
       <div class="section-hdr-left">
-        <div class="section-hdr-title">PHẦN III: BÀI LÀM TỰ LUẬN</div>
+        <div class="section-hdr-title">${essayReviewLabel}: BÀI LÀM TỰ LUẬN</div>
         <div class="section-hdr-desc">${essayDescText}</div>
       </div>
       <div class="section-hdr-badge">${essayList.length} câu</div>
@@ -4049,6 +4247,7 @@ function openExamReviewModal() {
 function renderReviewQuestionCard(q, detailedList, container) {
   const qId = q.id;
   const isTf = q.loaiCauHoi === "true_false";
+  const isSa = q.loaiCauHoi === "short_answer";
   const detail = detailedList.find(d => (d.qId || 0) == qId);
   const isAllowScore = (activeExam?.choXemDiem !== false && lastExamResult?.choXemDiem !== false);
 
@@ -4075,6 +4274,20 @@ function renderReviewQuestionCard(q, detailedList, container) {
       statusBadgeHtml = isAllowScore 
         ? `<span class="review-badge-status wrong">✗ Chưa đạt (${earned}/${maxPts}đ)</span>`
         : `<span class="review-badge-status wrong">✗ Chưa đạt</span>`;
+    }
+  } else if (isSa) {
+    const isCorrect = detail ? !!detail.dung : isShortAnswerMatch(studentAnswers[qId], q.dapAnDung || "");
+    const maxPts = q.diem !== undefined ? q.diem : 0.5;
+    if (isCorrect) {
+      card.classList.add("is-correct");
+      statusBadgeHtml = isAllowScore 
+        ? `<span class="review-badge-status correct">✓ Đúng (+${maxPts}đ)</span>`
+        : `<span class="review-badge-status correct">✓ Đúng</span>`;
+    } else {
+      card.classList.add("is-wrong");
+      statusBadgeHtml = isAllowScore 
+        ? `<span class="review-badge-status wrong">✗ Sai (0/${maxPts}đ)</span>`
+        : `<span class="review-badge-status wrong">✗ Sai</span>`;
     }
   } else {
     const isCorrect = detail ? detail.dung : (studentAnswers[qId] && String(studentAnswers[qId]).toUpperCase() === String(q.dapAnDung).toUpperCase());
@@ -4166,6 +4379,30 @@ function renderReviewQuestionCard(q, detailedList, container) {
     });
 
     qBodyHtml += `</tbody></table>`;
+  } else if (isSa) {
+    const userChoice = (studentAnswers[qId] && String(studentAnswers[qId]).trim())
+      ? String(studentAnswers[qId]).trim()
+      : (detail && detail.traLoi && detail.traLoi !== "Chưa trả lời" ? detail.traLoi : "");
+    const correctAns = (detail && detail.dapAnDung) ? detail.dapAnDung : (q.dapAnDung || "");
+    const isCorrect = detail ? !!detail.dung : isShortAnswerMatch(userChoice, correctAns);
+
+    qBodyHtml = `
+      ${q.hinhAnh ? `<div style="text-align:center;margin:0.5rem 0;"><img src="${q.hinhAnh}" alt="Ảnh Câu ${qId}" style="max-height:200px;max-width:100%;border-radius:6px;border:1px solid #cbd5e1;"></div>` : ''}
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; margin-top: 0.4rem;">
+        <div>
+          <div style="font-size: 0.78rem; color: #64748b; font-weight: 600;">Câu trả lời của bạn:</div>
+          <div style="font-size: 0.98rem; font-weight: 800; color: ${isCorrect ? '#16a34a' : '#dc2626'}; margin-top: 2px;">
+            ${userChoice ? escapeHtml(userChoice) : '<em style="color: #94a3b8; font-weight: 500;">(Chưa nhập đáp án)</em>'}
+          </div>
+        </div>
+        <div>
+          <div style="font-size: 0.78rem; color: #64748b; font-weight: 600;">★ Đáp án đúng chuẩn:</div>
+          <div style="font-size: 0.98rem; font-weight: 800; color: #059669; margin-top: 2px;">
+            ${correctAns ? escapeHtml(correctAns) : '<em style="color: #94a3b8;">--</em>'}
+          </div>
+        </div>
+      </div>
+    `;
   } else {
     const userChoice = studentAnswers[qId] || (detail ? detail.traLoi : "Chưa chọn");
     const correctAns = (detail && detail.dapAnDung) ? detail.dapAnDung : (q.dapAnDung || "");
@@ -4213,7 +4450,7 @@ function renderReviewQuestionCard(q, detailedList, container) {
     <div class="review-q-header">
       <div style="display: flex; align-items: center; gap: 0.5rem;">
         <span style="font-weight: 800; font-size: 0.95rem; color: #0f172a;">Câu ${qId}</span>
-        <span style="font-size: 0.75rem; color: #64748b; background: #e2e8f0; padding: 0.15rem 0.45rem; border-radius: 4px;">${isTf ? 'Đúng/Sai nhiều ý' : 'Trắc nghiệm 4 lựa chọn'}</span>
+        <span style="font-size: 0.75rem; color: #64748b; background: #e2e8f0; padding: 0.15rem 0.45rem; border-radius: 4px;">${isTf ? 'Đúng/Sai nhiều ý' : (isSa ? 'Trả lời ngắn' : 'Trắc nghiệm 4 lựa chọn')}</span>
       </div>
       ${statusBadgeHtml}
     </div>

@@ -1206,10 +1206,46 @@ body {
   border-left: 5px solid #9333ea;
   color: #581c87;
 }
+.student-section-header.part-sa {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-left: 5px solid #d97706;
+  color: #92400e;
+}
 .student-section-header.part-3 {
   background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
   border-left: 5px solid #059669;
   color: #064e3b;
+}
+
+.student-sa-input-wrap {
+  margin-top: 0.75rem;
+  background: #fffbeb;
+  border: 1.5px solid #fde68a;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+}
+.student-sa-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.4rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 8px;
+  border: 1.5px solid #fcd34d;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  outline: none;
+  transition: all 0.2s ease;
+}
+.student-sa-input:focus {
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+}
+.student-sa-input.is-filled {
+  border-color: #16a34a;
+  background: #f0fdf4;
 }
 
 .section-hdr-left {
