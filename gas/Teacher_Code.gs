@@ -452,13 +452,15 @@ function getKetQuaColMap(sheetKetQua) {
     colTongDiem: 11,    // Cột L: Tổng điểm
     colSoCau: 12,       // Cột M: Số câu đúng/sai
     colThoiGianNop: 13, // Cột N: Thời gian nộp bài
-    colChiTiet: 14      // Cột O: Chi tiết trả lời
+    colChiTiet: 14,     // Cột O: Chi tiết trả lời
+    colDiemTLN: -1      // Cột động cuối bảng: Điểm Câu Trả Lời Ngắn (GV chấm thủ công)
   };
 
   for (let c = 0; c < headers.length; c++) {
     const h = String(headers[c] || "").trim().toLowerCase();
     if (!h) continue;
-    if (h.includes("tự luận") || h.includes("điểm tl")) colMap.colDiemTL = c;
+    if (h.includes("tl ngắn") || h.includes("trả lời ngắn") || h.includes("điểm tln")) colMap.colDiemTLN = c;
+    else if (h.includes("tự luận") || h.includes("điểm tl")) colMap.colDiemTL = c;
     else if ((h.includes("tổng") && !h.includes("trắc nghiệm")) || h.includes("tn+tl")) {
       if (c > colMap.colDiemTN) colMap.colTongDiem = c;
     }
@@ -501,6 +503,9 @@ function doGet(e) {
         case "importEssayScores":
         case "saveEssayScoresBulk":
           return handleImportEssayScores(payload);
+        case "importShortAnswerScores":
+        case "saveShortAnswerScoresBulk":
+          return handleImportShortAnswerScores(payload);
         case "getStudentExams":
           return handleGetStudentExams(payload);
         case "login":
@@ -609,6 +614,10 @@ function doPost(e) {
       case "importEssayScores":
       case "saveEssayScoresBulk":
         return handleImportEssayScores(payload);
+
+      case "importShortAnswerScores":
+      case "saveShortAnswerScoresBulk":
+        return handleImportShortAnswerScores(payload);
 
       case "getStudentsForTeacher":
         return handleGetStudentsForTeacher(payload);
@@ -1478,11 +1487,16 @@ function handleGetTeacherResults(payload) {
       if (!maDeFilter || maDeFilter === "ALL" || rowMaDe === maDeFilter) {
         let chiTietParsed = [];
         let baiLamTuLuan = [];
+        let diemTLNFromDetail = null;
         try {
           const rawDetail = JSON.parse(row[colMap.colChiTiet] || "[]");
           if (rawDetail && typeof rawDetail === "object" && !Array.isArray(rawDetail)) {
             chiTietParsed = rawDetail.tracNghiem || [];
             baiLamTuLuan = rawDetail.tuLuan || [];
+            if (rawDetail.diemTLN !== undefined && rawDetail.diemTLN !== null && rawDetail.diemTLN !== "") {
+              const pTLNDet = parseFloat(String(rawDetail.diemTLN).replace(",", "."));
+              if (!isNaN(pTLNDet)) diemTLNFromDetail = Math.round(pTLNDet * 100) / 100;
+            }
           } else {
             chiTietParsed = rawDetail;
           }
@@ -1507,6 +1521,18 @@ function handleGetTeacherResults(payload) {
           }
         }
 
+        let diemTLN = null;
+        if (colMap.colDiemTLN !== -1) {
+          const rawTLN = row[colMap.colDiemTLN];
+          if (rawTLN !== "" && rawTLN !== null && rawTLN !== undefined) {
+            const parsedTLN = parseFloat(String(rawTLN).replace(",", "."));
+            if (!isNaN(parsedTLN)) diemTLN = Math.round(parsedTLN * 100) / 100;
+          }
+        }
+        if (diemTLN === null && diemTLNFromDetail !== null) {
+          diemTLN = diemTLNFromDetail;
+        }
+
         let tongDiem = null;
         if (colMap.colTongDiem !== -1) {
           const rawTD = row[colMap.colTongDiem];
@@ -1516,7 +1542,9 @@ function handleGetTeacherResults(payload) {
           }
         }
         if (tongDiem === null) {
-          tongDiem = (diemTL !== null) ? Math.round((diemTN + diemTL) * 100) / 100 : diemTN;
+          tongDiem = (diemTL !== null || diemTLN !== null)
+            ? Math.round((diemTN + (diemTL || 0) + (diemTLN || 0)) * 100) / 100
+            : diemTN;
         }
 
         results.push({
@@ -1532,6 +1560,8 @@ function handleGetTeacherResults(payload) {
           diemTong: diemTN,
           diemTracNghiem: diemTN,
           diemTuLuan: diemTL,
+          diemTLN: diemTLN,
+          diemTraLoiNgan: diemTLN,
           tongDiem: tongDiem,
           soCauDungSai: String(row[colMap.colSoCau] || ""),
           thoiGianNop: formatDateValue(row[colMap.colThoiGianNop]),
@@ -1631,8 +1661,24 @@ function handleImportEssayScores(payload) {
         }
 
         if (scoreTL !== null) {
+          let existingTLN = 0;
+          if (colMap.colDiemTLN !== -1) {
+            const rawExistingTLN = row[colMap.colDiemTLN];
+            if (rawExistingTLN !== "" && rawExistingTLN !== null && rawExistingTLN !== undefined) {
+              const pTLN = parseFloat(String(rawExistingTLN).replace(",", "."));
+              if (!isNaN(pTLN)) existingTLN = pTLN;
+            }
+          } else if (colMap.colChiTiet !== -1 && row[colMap.colChiTiet]) {
+            try {
+              const dtObj = JSON.parse(row[colMap.colChiTiet]);
+              if (dtObj && !Array.isArray(dtObj) && dtObj.diemTLN !== undefined && dtObj.diemTLN !== null && dtObj.diemTLN !== "") {
+                const pTLN = parseFloat(String(dtObj.diemTLN).replace(",", "."));
+                if (!isNaN(pTLN)) existingTLN = pTLN;
+              }
+            } catch (eTLN) {}
+          }
           // Có ghi điểm (kể cả số 0): ghi số điểm vào Sheet
-          const tongDiem = Math.round((diemTN + scoreTL) * 100) / 100;
+          const tongDiem = Math.round((diemTN + scoreTL + existingTLN) * 100) / 100;
           sheetKetQua.getRange(rowIdx, colMap.colDiemTL + 1).setValue(scoreTL);
           sheetKetQua.getRange(rowIdx, colMap.colTongDiem + 1).setValue(tongDiem);
 
@@ -1642,15 +1688,32 @@ function handleImportEssayScores(payload) {
           updatedCount++;
           updatedRecords.push({ usernameHS: rowHS, hoTen: rowName, diemTL: scoreTL, tongDiem: tongDiem });
         } else {
+          let existingTLN = 0;
+          if (colMap.colDiemTLN !== -1) {
+            const rawExistingTLN = row[colMap.colDiemTLN];
+            if (rawExistingTLN !== "" && rawExistingTLN !== null && rawExistingTLN !== undefined) {
+              const pTLN = parseFloat(String(rawExistingTLN).replace(",", "."));
+              if (!isNaN(pTLN)) existingTLN = pTLN;
+            }
+          } else if (colMap.colChiTiet !== -1 && row[colMap.colChiTiet]) {
+            try {
+              const dtObj = JSON.parse(row[colMap.colChiTiet]);
+              if (dtObj && !Array.isArray(dtObj) && dtObj.diemTLN !== undefined && dtObj.diemTLN !== null && dtObj.diemTLN !== "") {
+                const pTLN = parseFloat(String(dtObj.diemTLN).replace(",", "."));
+                if (!isNaN(pTLN)) existingTLN = pTLN;
+              }
+            } catch (eTLN) {}
+          }
+          const tongWithTLN = Math.round((diemTN + existingTLN) * 100) / 100;
           // Trong file cột điểm tự luận KHÔNG CÓ (ô trống): KHÔNG ghi 0 vào Sheet mà ĐỂ TRỐNG ô ("")
           sheetKetQua.getRange(rowIdx, colMap.colDiemTL + 1).setValue("");
-          sheetKetQua.getRange(rowIdx, colMap.colTongDiem + 1).setValue(diemTN);
+          sheetKetQua.getRange(rowIdx, colMap.colTongDiem + 1).setValue(tongWithTLN);
 
           data[i][colMap.colDiemTL] = "";
-          data[i][colMap.colTongDiem] = diemTN;
+          data[i][colMap.colTongDiem] = tongWithTLN;
 
           updatedCount++;
-          updatedRecords.push({ usernameHS: rowHS, hoTen: rowName, diemTL: "", tongDiem: diemTN });
+          updatedRecords.push({ usernameHS: rowHS, hoTen: rowName, diemTL: "", tongDiem: tongWithTLN });
         }
         break;
       }
@@ -1718,6 +1781,144 @@ function handleImportEssayScores(payload) {
   return createJsonResponse({
     success: true,
     message: `Đã cập nhật điểm tự luận thành công cho ${updatedCount} học sinh vào Sheet DATA_KETQUA!`,
+    updatedCount: updatedCount,
+    totalRecords: scoresList.length
+  });
+}
+
+/**
+ * Nhập điểm Câu Trả Lời Ngắn (GV chấm thủ công) từ file Excel vào DATA_KETQUA
+ */
+function handleImportShortAnswerScores(payload) {
+  const ss = getSpreadsheet();
+  const sheetKetQua = ss.getSheetByName(SHEETS.KETQUA);
+  if (!sheetKetQua) {
+    return createJsonResponse({ success: false, message: "Không tìm thấy Sheet DATA_KETQUA!" });
+  }
+
+  ensureKetQuaSheetColumns(sheetKetQua);
+  const colMap = getKetQuaColMap(sheetKetQua);
+
+  if (colMap.colDiemTLN === -1) {
+    const newCol1Based = Math.max(sheetKetQua.getLastColumn(), 15) + 1;
+    sheetKetQua.getRange(1, newCol1Based).setValue("Điểm TL Ngắn");
+    sheetKetQua.getRange(1, newCol1Based).setFontWeight("bold").setBackground("#fef3c7");
+    colMap.colDiemTLN = newCol1Based - 1;
+  }
+
+  const usernameGV = String(payload.usernameGV || "").trim().toLowerCase();
+  const maDeFilter = String(payload.maDe || "").trim().toLowerCase();
+  const scoresList = Array.isArray(payload.scores) ? payload.scores : [];
+
+  if (scoresList.length === 0) {
+    return createJsonResponse({ success: false, message: "Danh sách điểm câu trả lời ngắn trong file trống!" });
+  }
+
+  const data = sheetKetQua.getDataRange().getValues();
+  let updatedCount = 0;
+
+  scoresList.forEach(item => {
+    const rawScore = (item.diemTLN !== undefined && item.diemTLN !== null)
+      ? item.diemTLN
+      : ((item.diemTraLoiNgan !== undefined && item.diemTraLoiNgan !== null) ? item.diemTraLoiNgan : item.diem);
+    const isBlank = (rawScore === "" || rawScore === null || rawScore === undefined || String(rawScore).trim() === "");
+
+    let scoreTLN = null;
+    if (!isBlank) {
+      const parsedScore = parseFloat(String(rawScore).replace(",", "."));
+      if (!isNaN(parsedScore)) {
+        scoreTLN = Math.round(parsedScore * 100) / 100;
+      } else {
+        return;
+      }
+    }
+
+    const itemHS = String(item.usernameHS || item.taiKhoanHS || item.maHS || item.username || "").trim().toLowerCase();
+    const itemName = String(item.hoTen || item.name || "").trim().toLowerCase();
+    const itemClass = String(item.lop || "").trim().toUpperCase();
+    const itemMaDe = String(item.maDe || maDeFilter || "").trim().toLowerCase();
+
+    for (let i = data.length - 1; i >= 1; i--) {
+      const row = data[i];
+      const rowMaDe = String(row[colMap.colMaDe] || "").trim().toLowerCase();
+      const rowHS = String(row[colMap.colHS] || "").trim().toLowerCase();
+      const rowName = String(row[colMap.colHoTen] || "").trim().toLowerCase();
+      const rowClass = String(row[colMap.colLop] || "").trim().toUpperCase();
+      const rowGV = String(row[colMap.colGV] || "").trim().toLowerCase();
+
+      if (itemMaDe && itemMaDe !== "all" && rowMaDe && rowMaDe !== itemMaDe) continue;
+      if (usernameGV && usernameGV !== "all" && rowGV && !isSameTeacherAccount(rowGV, usernameGV)) continue;
+
+      let isMatchStudent = false;
+      if (itemHS && rowHS && (itemHS === rowHS || isSameStudentAccount(rowHS, itemHS))) {
+        isMatchStudent = true;
+      } else if (itemName && rowName && itemName === rowName) {
+        if (!itemClass || !rowClass || itemClass === rowClass) {
+          isMatchStudent = true;
+        }
+      }
+
+      if (isMatchStudent) {
+        const rowIdx = i + 1;
+        const rawDiemTN = row[colMap.colDiemTN];
+        let diemTN = 0;
+        if (rawDiemTN !== "" && rawDiemTN !== null && rawDiemTN !== undefined) {
+          const parsedTN = parseFloat(String(rawDiemTN).replace(",", "."));
+          if (!isNaN(parsedTN)) diemTN = parsedTN;
+        }
+
+        let existingTL = 0;
+        if (colMap.colDiemTL !== -1) {
+          const rawExistingTL = row[colMap.colDiemTL];
+          if (rawExistingTL !== "" && rawExistingTL !== null && rawExistingTL !== undefined) {
+            const parsedTL = parseFloat(String(rawExistingTL).replace(",", "."));
+            if (!isNaN(parsedTL)) existingTL = parsedTL;
+          }
+        }
+
+        const tongDiem = (scoreTLN !== null)
+          ? Math.round((diemTN + existingTL + scoreTLN) * 100) / 100
+          : Math.round((diemTN + existingTL) * 100) / 100;
+
+        sheetKetQua.getRange(rowIdx, colMap.colDiemTLN + 1).setValue(scoreTLN !== null ? scoreTLN : "");
+        sheetKetQua.getRange(rowIdx, colMap.colTongDiem + 1).setValue(tongDiem);
+
+        if (colMap.colChiTiet !== -1) {
+          try {
+            let detailObj = {};
+            const curDetailStr = row[colMap.colChiTiet];
+            if (curDetailStr) {
+              const parsed = JSON.parse(curDetailStr);
+              if (Array.isArray(parsed)) {
+                detailObj = { tracNghiem: parsed, tuLuan: [] };
+              } else if (parsed && typeof parsed === "object") {
+                detailObj = parsed;
+              }
+            }
+            if (scoreTLN !== null) {
+              detailObj.diemTLN = scoreTLN;
+            } else {
+              delete detailObj.diemTLN;
+            }
+            const updatedJson = JSON.stringify(detailObj);
+            sheetKetQua.getRange(rowIdx, colMap.colChiTiet + 1).setValue(updatedJson);
+            data[i][colMap.colChiTiet] = updatedJson;
+          } catch (eJson) {}
+        }
+
+        data[i][colMap.colDiemTLN] = scoreTLN !== null ? scoreTLN : "";
+        data[i][colMap.colTongDiem] = tongDiem;
+        updatedCount++;
+        break;
+      }
+    }
+  });
+
+  SpreadsheetApp.flush();
+
+  return createJsonResponse({
+    success: true,
+    message: `Đã cập nhật điểm Câu trả lời ngắn cho ${updatedCount} học sinh vào Sheet DATA_KETQUA!`,
     updatedCount: updatedCount,
     totalRecords: scoresList.length
   });
@@ -2069,30 +2270,26 @@ function handleGetStudentExams(payload) {
             }
           }
 
-          let numTongDiem = null;
-          if (colMap.colTongDiem !== -1) {
-            const rawTD = kqData[r][colMap.colTongDiem];
-            if (rawTD !== "" && rawTD !== null && rawTD !== undefined) {
-              const parsedTD = parseFloat(String(rawTD).replace(",", "."));
-              if (!isNaN(parsedTD)) numTongDiem = Math.round(parsedTD * 100) / 100;
-            }
-          }
-          if (numTongDiem === null) {
-            if (numDiemTL !== null && numDiemTN !== null) {
-              numTongDiem = Math.round((numDiemTN + numDiemTL) * 100) / 100;
-            } else if (numDiemTN !== null) {
-              numTongDiem = numDiemTN;
-            }
-          }
-
           let chiTietParsed = [];
           let baiLamTuLuan = [];
+          let numDiemTLN = null;
+          if (colMap.colDiemTLN !== -1) {
+            const rawTLN = kqData[r][colMap.colDiemTLN];
+            if (rawTLN !== "" && rawTLN !== null && rawTLN !== undefined) {
+              const parsedTLN = parseFloat(String(rawTLN).replace(",", "."));
+              if (!isNaN(parsedTLN)) numDiemTLN = Math.round(parsedTLN * 100) / 100;
+            }
+          }
           if (colMap.colChiTiet !== -1 && kqData[r][colMap.colChiTiet]) {
             try {
               const rawDetail = JSON.parse(kqData[r][colMap.colChiTiet]);
               if (rawDetail && typeof rawDetail === "object" && !Array.isArray(rawDetail)) {
                 chiTietParsed = rawDetail.tracNghiem || [];
                 baiLamTuLuan = rawDetail.tuLuan || [];
+                if (numDiemTLN === null && rawDetail.diemTLN !== undefined && rawDetail.diemTLN !== null && rawDetail.diemTLN !== "") {
+                  const pTLN = parseFloat(String(rawDetail.diemTLN).replace(",", "."));
+                  if (!isNaN(pTLN)) numDiemTLN = Math.round(pTLN * 100) / 100;
+                }
               } else if (Array.isArray(rawDetail)) {
                 chiTietParsed = rawDetail;
               }
@@ -2102,12 +2299,29 @@ function handleGetStudentExams(payload) {
             }
           }
 
+          let numTongDiem = null;
+          if (colMap.colTongDiem !== -1) {
+            const rawTD = kqData[r][colMap.colTongDiem];
+            if (rawTD !== "" && rawTD !== null && rawTD !== undefined) {
+              const parsedTD = parseFloat(String(rawTD).replace(",", "."));
+              if (!isNaN(parsedTD)) numTongDiem = Math.round(parsedTD * 100) / 100;
+            }
+          }
+          if (numTongDiem === null) {
+            if ((numDiemTL !== null || numDiemTLN !== null) && numDiemTN !== null) {
+              numTongDiem = Math.round((numDiemTN + (numDiemTL || 0) + (numDiemTLN || 0)) * 100) / 100;
+            } else if (numDiemTN !== null) {
+              numTongDiem = numDiemTN;
+            }
+          }
+
           submittedExamsMap[rMaDe] = {
             daLam: true,
             diemTong: numTongDiem,
             tongDiem: numTongDiem,
             diemTN: (numDiemTN !== null ? numDiemTN : 0),
             diemTL: numDiemTL,
+            diemTLN: numDiemTLN,
             soCauDungSai: String(kqData[r][colMap.colSoCau] || ""),
             thoiGianNop: formatDateValue(kqData[r][colMap.colThoiGianNop]),
             chiTietKetQua: chiTietParsed,
@@ -2386,12 +2600,24 @@ function handleGetStudentSubmissionDetail(payload) {
 
   let chiTietParsed = [];
   let baiLamTuLuan = [];
+  let numDiemTLN = null;
+  if (colMap.colDiemTLN !== -1) {
+    const rawTLN = foundRow[colMap.colDiemTLN];
+    if (rawTLN !== "" && rawTLN !== null && rawTLN !== undefined) {
+      const parsedTLN = parseFloat(String(rawTLN).replace(",", "."));
+      if (!isNaN(parsedTLN)) numDiemTLN = Math.round(parsedTLN * 100) / 100;
+    }
+  }
   if (colMap.colChiTiet !== -1 && foundRow[colMap.colChiTiet]) {
     try {
       const rawDetail = JSON.parse(foundRow[colMap.colChiTiet]);
       if (rawDetail && typeof rawDetail === "object" && !Array.isArray(rawDetail)) {
         chiTietParsed = rawDetail.tracNghiem || [];
         baiLamTuLuan = rawDetail.tuLuan || [];
+        if (numDiemTLN === null && rawDetail.diemTLN !== undefined && rawDetail.diemTLN !== null && rawDetail.diemTLN !== "") {
+          const pTLN = parseFloat(String(rawDetail.diemTLN).replace(",", "."));
+          if (!isNaN(pTLN)) numDiemTLN = Math.round(pTLN * 100) / 100;
+        }
       } else if (Array.isArray(rawDetail)) {
         chiTietParsed = rawDetail;
       }
@@ -2426,8 +2652,8 @@ function handleGetStudentSubmissionDetail(payload) {
     }
   }
   if (numTongDiem === null) {
-    if (numDiemTL !== null && numDiemTN !== null) {
-      numTongDiem = Math.round((numDiemTN + numDiemTL) * 100) / 100;
+    if ((numDiemTL !== null || numDiemTLN !== null) && numDiemTN !== null) {
+      numTongDiem = Math.round((numDiemTN + (numDiemTL || 0) + (numDiemTLN || 0)) * 100) / 100;
     } else if (numDiemTN !== null) {
       numTongDiem = numDiemTN;
     }
@@ -2443,6 +2669,7 @@ function handleGetStudentSubmissionDetail(payload) {
     diemTN: numDiemTN !== null ? numDiemTN : 0,
     diemTuLuan: numDiemTL,
     diemTL: numDiemTL,
+    diemTLN: numDiemTLN,
     soCauDungSai: String(foundRow[colMap.colSoCau] || ""),
     thoiGianNop: formatDateValue(foundRow[colMap.colThoiGianNop]),
     chiTietKetQua: chiTietParsed,
@@ -2579,6 +2806,7 @@ function handleSubmitExam(payload) {
   let maxPossibleScore = 0;
   let correctCount = 0;
   let incorrectCount = 0;
+  let manualPendingCount = 0;
   const detailedResults = [];
 
   questions.forEach((q, idx) => {
@@ -2639,23 +2867,41 @@ function handleSubmitExam(payload) {
       });
 
     } else if (q.loaiCauHoi === "short_answer") {
-      // Câu trả lời ngắn (học sinh gõ đáp án ngắn, tự động chấm)
-      const isCorrect = isShortAnswerMatch(userAns, q.dapAnDung);
-      const earnedPoints = isCorrect ? qPoints : 0;
-      totalScore += earnedPoints;
+      // Câu trả lời ngắn (hỗ trợ tự động chấm hoặc GV chấm thủ công)
+      const isManualSA = q.cheDoCham === "thu_cong";
+      if (isManualSA) {
+        manualPendingCount++;
+        detailedResults.push({
+          qId: qId,
+          loai: "short_answer",
+          cheDoCham: "thu_cong",
+          choChamThuCong: true,
+          traLoi: (userAns && String(userAns).trim()) ? String(userAns).trim() : "Chưa trả lời",
+          dapAnDung: q.dapAnDung || "",
+          dung: null,
+          diemDat: 0,
+          diemToiDa: qPoints
+        });
+      } else {
+        const isCorrect = isShortAnswerMatch(userAns, q.dapAnDung);
+        const earnedPoints = isCorrect ? qPoints : 0;
+        totalScore += earnedPoints;
 
-      if (isCorrect) correctCount++;
-      else incorrectCount++;
+        if (isCorrect) correctCount++;
+        else incorrectCount++;
 
-      detailedResults.push({
-        qId: qId,
-        loai: "short_answer",
-        traLoi: (userAns && String(userAns).trim()) ? String(userAns).trim() : "Chưa trả lời",
-        dapAnDung: q.dapAnDung || "",
-        dung: isCorrect,
-        diemDat: earnedPoints,
-        diemToiDa: qPoints
-      });
+        detailedResults.push({
+          qId: qId,
+          loai: "short_answer",
+          cheDoCham: "tu_dong",
+          choChamThuCong: false,
+          traLoi: (userAns && String(userAns).trim()) ? String(userAns).trim() : "Chưa trả lời",
+          dapAnDung: q.dapAnDung || "",
+          dung: isCorrect,
+          diemDat: earnedPoints,
+          diemToiDa: qPoints
+        });
+      }
 
     } else {
       // Trắc nghiệm 4 lựa chọn thông thường
@@ -2681,7 +2927,9 @@ function handleSubmitExam(payload) {
   // Tính điểm phần trắc nghiệm chuẩn xác (Ví dụ 5.6/7)
   const diemTracNghiem = Math.round(totalScore * 100) / 100;
   const tongDiemTracNghiem = Math.round(maxPossibleScore * 100) / 100;
-  const soCauDungSaiText = `${correctCount}/${questions.length} câu đúng (${incorrectCount} câu chưa chuẩn)`;
+  const soCauDungSaiText = manualPendingCount > 0
+    ? `${correctCount}/${questions.length} câu đúng (${manualPendingCount} câu chờ GV chấm)`
+    : `${correctCount}/${questions.length} câu đúng (${incorrectCount} câu chưa chuẩn)`;
 
   // 3. XỬ LÝ PHẦN TỰ LUẬN (GHI VÀO DATA_TULUAN VÀ ĐÓNG GÓI)
   const studentEssayAnswers = payload.baiLamTuLuan || {};
@@ -2819,9 +3067,29 @@ function handleSubmitExam(payload) {
     if (colMap.colDiemTL !== -1) {
       oldTL = sheetKetQua.getRange(targetRow, colMap.colDiemTL + 1).getValue();
     }
+    let oldTLN = "";
+    if (colMap.colDiemTLN !== -1) {
+      oldTLN = sheetKetQua.getRange(targetRow, colMap.colDiemTLN + 1).getValue();
+    }
+    if ((oldTLN === "" || oldTLN === null) && colMap.colChiTiet !== -1) {
+      try {
+        const oldDetStr = sheetKetQua.getRange(targetRow, colMap.colChiTiet + 1).getValue();
+        if (oldDetStr) {
+          const oldDet = JSON.parse(oldDetStr);
+          if (oldDet && !Array.isArray(oldDet) && oldDet.diemTLN !== undefined && oldDet.diemTLN !== null && oldDet.diemTLN !== "") {
+            oldTLN = oldDet.diemTLN;
+          }
+        }
+      } catch (eOldTLN) {}
+    }
     let updatedTong = diemTracNghiem;
-    if (oldTL !== "" && oldTL !== null && !isNaN(parseFloat(oldTL))) {
-      updatedTong = Math.round((diemTracNghiem + parseFloat(oldTL)) * 100) / 100;
+    const sumTL = (oldTL !== "" && oldTL !== null && !isNaN(parseFloat(oldTL))) ? parseFloat(oldTL) : 0;
+    const sumTLN = (oldTLN !== "" && oldTLN !== null && !isNaN(parseFloat(oldTLN))) ? parseFloat(oldTLN) : 0;
+    if (sumTL !== 0 || sumTLN !== 0) {
+      updatedTong = Math.round((diemTracNghiem + sumTL + sumTLN) * 100) / 100;
+    }
+    if (oldTLN !== "" && oldTLN !== null && !isNaN(parseFloat(oldTLN))) {
+      fullDetailObject.diemTLN = Math.round(parseFloat(oldTLN) * 100) / 100;
     }
     if (colMap.colTongDiem !== -1) {
       sheetKetQua.getRange(targetRow, colMap.colTongDiem + 1).setValue(updatedTong);

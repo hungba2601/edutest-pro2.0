@@ -2861,6 +2861,13 @@ function initEssayQuestionsUI() {
     });
   }
 
+  const btnExportShortAnswerExcel = document.getElementById("btnExportShortAnswerExcel");
+  if (btnExportShortAnswerExcel) {
+    btnExportShortAnswerExcel.addEventListener("click", () => {
+      exportShortAnswerResultsExcel();
+    });
+  }
+
   renderEssayQuestionsEditor();
 }
 
@@ -3922,13 +3929,20 @@ function renderQuestionsPreview(questions) {
   if (saQuestions.length > 0) {
     const headerSA = document.createElement("div");
     headerSA.className = "preview-section-header sa-section";
+    const manualCountSA = saQuestions.filter(q => q.cheDoCham === "thu_cong").length;
+    const autoCountSA = saQuestions.length - manualCountSA;
     headerSA.innerHTML = `
       <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
         <span class="preview-section-badge" style="color: #b45309;">PHẦN III</span>
-        <span>Câu hỏi trắc nghiệm Trả lời ngắn (Tự động chấm điểm)</span>
+        <span>Câu hỏi Trả lời ngắn (${autoCountSA} tự động · ${manualCountSA} GV chấm)</span>
       </div>
 
-      <div class="section-points-control-wrap">
+      <div class="section-points-control-wrap" style="flex-wrap: wrap;">
+        <div style="display: inline-flex; align-items: center; gap: 4px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 7px; padding: 2px 5px;" title="Chuyển nhanh chế độ chấm cho toàn bộ Phần III">
+          <button type="button" class="btn-sa-mode-all" data-mode="tu_dong" style="background: ${manualCountSA === 0 ? '#d97706' : '#ffffff'}; color: ${manualCountSA === 0 ? '#ffffff' : '#92400e'}; border: 1px solid #fcd34d; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 5px; cursor: pointer;">⚡ Tất cả Tự động</button>
+          <button type="button" class="btn-sa-mode-all" data-mode="thu_cong" style="background: ${autoCountSA === 0 ? '#0d9488' : '#ffffff'}; color: ${autoCountSA === 0 ? '#ffffff' : '#0f766e'}; border: 1px solid #99f6e4; font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 5px; cursor: pointer;">✍️ Tất cả GV chấm</button>
+        </div>
+
         <div class="section-points-box" style="border-color: #fde68a;" title="Nhập tổng số điểm cho Phần Trả lời ngắn">
           <span style="font-size: 0.78rem; font-weight: 700; color: #b45309; white-space: nowrap;">Điểm tổng phần:</span>
           <input type="number" id="inputTotalPointsPartSA" class="section-total-points-input" data-part="sa" min="0.1" max="100" step="0.25" value="${saPartPoints}" style="border-color: #fcd34d; color: #92400e; background: #ffffff;" aria-label="Tổng điểm Phần Trả lời ngắn">
@@ -4124,6 +4138,8 @@ function createQuestionReviewCard(q, realIdx, type) {
 function renderShortAnswerPreview(q, qIdx) {
   const ansVal = q.dapAnDung || "";
   const hasImage = !!q.hinhAnh;
+  const gradingMode = q.cheDoCham === "thu_cong" ? "thu_cong" : "tu_dong";
+  const isManual = gradingMode === "thu_cong";
   return `
     <div style="margin-top: 0.5rem;">
       ${hasImage ? `
@@ -4146,12 +4162,31 @@ function renderShortAnswerPreview(q, qIdx) {
           <input type="file" class="sa-img-file-input" data-qidx="${qIdx}" accept="image/*" style="display: none;">
         </div>
       `}
-      <div class="q-sa-answer-box">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
-          <label style="font-size: 0.8rem; font-weight: 800; color: #92400e;">✓ Đáp án chuẩn (Hệ thống tự động chấm):</label>
-          <span style="font-size: 0.72rem; color: #b45309;">Mẹo: Dùng dấu <code>|</code> nếu có nhiều đáp án đúng (VD: <code>12,5 | 12.5</code>)</span>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: ${isManual ? '#f0fdfa' : '#fffbeb'}; border: 1px solid ${isManual ? '#99f6e4' : '#fde68a'}; border-radius: 8px 8px 0 0; padding: 0.45rem 0.75rem;">
+        <span style="font-size: 0.76rem; font-weight: 800; color: ${isManual ? '#0f766e' : '#92400e'};">
+          Chế độ chấm câu này:
+        </span>
+        <div style="display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap;">
+          <button type="button" class="btn-sa-grading-mode" data-qidx="${qIdx}" data-mode="tu_dong"
+            style="font-size: 0.74rem; font-weight: 700; padding: 3px 10px; border-radius: 6px; cursor: pointer; border: 1.5px solid ${!isManual ? '#d97706' : '#e2e8f0'}; background: ${!isManual ? '#d97706' : '#ffffff'}; color: ${!isManual ? '#ffffff' : '#64748b'};">
+            ⚡ Tự động chấm (Câu ngắn/dễ)
+          </button>
+          <button type="button" class="btn-sa-grading-mode" data-qidx="${qIdx}" data-mode="thu_cong"
+            style="font-size: 0.74rem; font-weight: 700; padding: 3px 10px; border-radius: 6px; cursor: pointer; border: 1.5px solid ${isManual ? '#0d9488' : '#e2e8f0'}; background: ${isManual ? '#0d9488' : '#ffffff'}; color: ${isManual ? '#ffffff' : '#64748b'};">
+            ✍️ GV chấm thủ công (Câu dài/mở)
+          </button>
         </div>
-        <input type="text" class="q-sa-answer-input" data-qidx="${qIdx}" value="${escapeHtml(ansVal)}" placeholder="Nhập đáp án ngắn đúng (VD: 25, 12.5, CPU, =SUM(A1:A5)...)">
+      </div>
+      <div class="q-sa-answer-box" style="border-top: none; border-radius: 0 0 8px 8px; ${isManual ? 'background: #f0fdfa; border-color: #99f6e4;' : ''}">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;">
+          <label style="font-size: 0.8rem; font-weight: 800; color: ${isManual ? '#0f766e' : '#92400e'};">
+            ${isManual ? '💡 Gợi ý đáp án / Hướng dẫn chấm (Không tự chấm khi nộp):' : '✓ Đáp án chuẩn (Hệ thống tự động chấm):'}
+          </label>
+          <span style="font-size: 0.72rem; color: ${isManual ? '#0d9488' : '#b45309'};">
+            ${isManual ? 'Xuất Excel bài làm ở tab Kết quả & nhập điểm lại ở tab Tổng hợp' : 'Mẹo: Dùng dấu <code>|</code> nếu có nhiều đáp án đúng (VD: <code>12,5 | 12.5</code>)'}
+          </span>
+        </div>
+        <input type="text" class="q-sa-answer-input" data-qidx="${qIdx}" value="${escapeHtml(ansVal)}" placeholder="${isManual ? '(Tùy chọn) Nhập đáp án tham khảo / gợi ý cho GV chấm & HS xem lại khi ôn tập...' : 'Nhập đáp án ngắn đúng (VD: 25, 12.5, CPU, =SUM(A1:A5)...)'}">
       </div>
     </div>
   `;
@@ -4800,6 +4835,50 @@ function attachPreviewEvents() {
         e.preventDefault();
         const partType = inp.dataset.part;
         dividePointsForSection(partType);
+      }
+    });
+  });
+
+  // 10. Chuyển chế độ chấm từng câu Trả lời ngắn (Tự động <-> GV chấm thủ công)
+  document.querySelectorAll(".btn-sa-grading-mode").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const qIdx = parseInt(btn.dataset.qidx);
+      const mode = btn.dataset.mode === "thu_cong" ? "thu_cong" : "tu_dong";
+      if (parsedQuestions && parsedQuestions[qIdx]) {
+        parsedQuestions[qIdx].cheDoCham = mode;
+        renderQuestionsPreview(parsedQuestions);
+        showToast(
+          "Đã đổi chế độ chấm",
+          `Câu ${qIdx + 1}: ${mode === "thu_cong" ? "✍️ GV chấm thủ công" : "⚡ Hệ thống tự động chấm"}.`,
+          "info",
+          2000
+        );
+      }
+    });
+  });
+
+  // 11. Chuyển nhanh chế độ chấm cho toàn bộ Phần III (Trả lời ngắn)
+  document.querySelectorAll(".btn-sa-mode-all").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const mode = btn.dataset.mode === "thu_cong" ? "thu_cong" : "tu_dong";
+      if (!parsedQuestions) return;
+      let count = 0;
+      parsedQuestions.forEach(q => {
+        if (q.loaiCauHoi === "short_answer") {
+          q.cheDoCham = mode;
+          count++;
+        }
+      });
+      if (count > 0) {
+        renderQuestionsPreview(parsedQuestions);
+        showToast(
+          "Đã áp dụng cả Phần III",
+          `Đã chuyển ${count} câu Trả lời ngắn sang chế độ ${mode === "thu_cong" ? "✍️ GV chấm thủ công" : "⚡ Tự động chấm"}.`,
+          "success",
+          2500
+        );
       }
     });
   });
@@ -5756,18 +5835,20 @@ function previewExamModal(maDe) {
           </table>
         `;
       } else if (q.loaiCauHoi === "short_answer") {
+        const isManualSA = q.cheDoCham === "thu_cong";
         qDiv.innerHTML = `
           <div style="margin-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
               <span style="background: #fffbeb; color: #b45309; border: 1.5px solid #fde68a; font-size: 0.78rem; font-weight: 800; padding: 0.2rem 0.6rem; border-radius: 6px;">TRẢ LỜI NGẮN</span>
+              <span style="background: ${isManualSA ? '#f0fdfa' : '#eff6ff'}; color: ${isManualSA ? '#0f766e' : '#1d4ed8'}; border: 1px solid ${isManualSA ? '#99f6e4' : '#bfdbfe'}; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 5px;">${isManualSA ? '✍️ GV chấm thủ công' : '⚡ Tự động chấm'}</span>
               <strong style="color: #0f172a; font-size: 1.05rem; font-weight: 800;">Câu ${idx + 1}</strong>
             </div>
             <span style="font-size: 0.82rem; font-weight: 800; color: #1d4ed8; background: #eff6ff; border: 1.5px solid #bfdbfe; padding: 0.2rem 0.65rem; border-radius: 6px;">${qDiem} đ</span>
           </div>
           <div style="font-size: 1rem; font-weight: 700; color: #0f172a; line-height: 1.55; margin-bottom: 0.75rem; white-space: pre-wrap !important; word-break: break-word;">${escapeHtml(restoreMultilineFormatting(q.noiDung))}</div>
           ${q.hinhAnh ? `<div style="margin-bottom: 0.75rem; text-align: center;"><img src="${q.hinhAnh}" alt="Ảnh Câu ${idx + 1}" style="max-height: 200px; max-width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; cursor: zoom-in;" onclick="window.openEduTestImageLightbox && window.openEduTestImageLightbox(this.src, 'Hình ảnh Câu ${idx + 1}')"></div>` : ''}
-          <div style="padding: 0.65rem 0.9rem; border-radius: 8px; background: #ecfdf5; border: 1.5px solid #16a34a; color: #065f46; font-weight: 700; font-size: 0.92rem;">
-            ★ Đáp án đúng chuẩn: <span style="color: #047857; font-size: 0.98rem;">${escapeHtml(q.dapAnDung || "(Chưa nhập đáp án)")}</span>
+          <div style="padding: 0.65rem 0.9rem; border-radius: 8px; background: ${isManualSA ? '#f0fdfa' : '#ecfdf5'}; border: 1.5px solid ${isManualSA ? '#0d9488' : '#16a34a'}; color: ${isManualSA ? '#0f766e' : '#065f46'}; font-weight: 700; font-size: 0.92rem;">
+            ${isManualSA ? '✍️ Gợi ý / Đáp án tham khảo (GV chấm thủ công):' : '★ Đáp án đúng chuẩn:'} <span style="color: ${isManualSA ? '#0f766e' : '#047857'}; font-size: 0.98rem;">${escapeHtml(q.dapAnDung || (isManualSA ? "(GV tự chấm từ bài làm HS)" : "(Chưa nhập đáp án)"))}</span>
           </div>
         `;
       } else {
@@ -6403,6 +6484,9 @@ async function generateDocxWithLibrary(examData, rawQuestions, essayQuestions) {
     saQuestions.forEach((q, idx) => {
       const qNum = idx + 1;
       const pts = q.diem !== undefined ? `${q.diem} đ` : "0.5 đ";
+      const saAnsDisplay = q.cheDoCham === "thu_cong"
+        ? (q.dapAnDung ? `${q.dapAnDung} (GV chấm thủ công)` : "GV chấm thủ công")
+        : String(q.dapAnDung || "");
       saRows.push(new TableRow({
         children: [
           new TableCell({
@@ -6411,7 +6495,7 @@ async function generateDocxWithLibrary(examData, rawQuestions, essayQuestions) {
           }),
           new TableCell({
             borders: tableBorders,
-            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(q.dapAnDung || ""), bold: true, font: fontName, size: fontSizeBase, color: "b45309" })] })]
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: saAnsDisplay, bold: true, font: fontName, size: fontSizeBase, color: "b45309" })] })]
           }),
           new TableCell({
             borders: tableBorders,
@@ -6733,10 +6817,13 @@ function generateDocxHtmlFallback(examData, rawQuestions, essayQuestions, fileNa
         </tr>
     `;
     saQuestions.forEach((q, idx) => {
+      const saAnsHtmlDisplay = q.cheDoCham === "thu_cong"
+        ? (q.dapAnDung ? `${escapeHtml(q.dapAnDung)} <em>(GV chấm thủ công)</em>` : "<em>(GV chấm thủ công)</em>")
+        : escapeHtml(q.dapAnDung || "");
       html += `
         <tr>
           <td><strong>Câu ${idx + 1}</strong></td>
-          <td style="font-weight: bold; color: #b45309;">${escapeHtml(q.dapAnDung || "")}</td>
+          <td style="font-weight: bold; color: #b45309;">${saAnsHtmlDisplay}</td>
           <td style="font-weight: bold; color: #059669;">${q.diem !== undefined ? `${q.diem} đ` : "0.5 đ"}</td>
         </tr>
       `;
@@ -8830,6 +8917,131 @@ function exportEssayResultsExcel() {
 }
 
 // ============================================================================
+// 9.2. XUẤT FILE EXCEL PHẦN CÂU TRẢ LỜI NGẮN (.XLSX) ĐỂ GIÁO VIÊN CHẤM NHANH
+// ============================================================================
+function exportShortAnswerResultsExcel() {
+  if (!currentDisplayedResultsList || currentDisplayedResultsList.length === 0) {
+    showToast("Không có dữ liệu", "Không có bài thi nào để xuất câu trả lời ngắn!", "warning");
+    return;
+  }
+
+  if (typeof XLSX === "undefined") {
+    showToast("Lỗi", "Thư viện SheetJS chưa được nạp!", "error");
+    return;
+  }
+
+  const selectedMaDe = document.getElementById("selectFilterExam")?.value || "ALL";
+  const targetResults = currentDisplayedResultsList;
+
+  const exam = (currentExamsList || []).find(e => e.maDe === selectedMaDe);
+  const examQuestions = exam?.duLieuDe?.cauHoi || [];
+  const examSaQuestions = examQuestions.filter(q => q.loaiCauHoi === "short_answer");
+
+  // Trích xuất danh sách câu trả lời ngắn trong bài làm chi tiết của từng học sinh
+  const getStudentSaItems = (row) => {
+    if (!row || !row.isSubmitted || !row.chiTietTraLoi) return [];
+    try {
+      const parsed = typeof row.chiTietTraLoi === "string" ? JSON.parse(row.chiTietTraLoi) : row.chiTietTraLoi;
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.tracNghiem) ? parsed.tracNghiem : []);
+      return list.filter(it => it && it.loai === "short_answer");
+    } catch (e) {
+      return [];
+    }
+  };
+
+  let maxSaCount = examSaQuestions.length;
+  targetResults.forEach(r => {
+    const items = getStudentSaItems(r);
+    if (items.length > maxSaCount) maxSaCount = items.length;
+  });
+
+  if (maxSaCount === 0) {
+    showToast("Không có câu trả lời ngắn", "Đề thi / danh sách hiện tại chưa có câu hỏi Trả lời ngắn nào.", "warning", 3500);
+    return;
+  }
+
+  const exportData = targetResults.map((row, idx) => {
+    const rowObj = {
+      "STT": idx + 1,
+      "Lớp": row.lop || "",
+      "Họ và Tên": row.hoTen || "",
+      "Mã Học Sinh": row.usernameHS || "",
+      "Ngày Sinh": formatDob(row.ngaySinh),
+      "Giới Tính": row.gioiTinh || "",
+      "Trường": row.truong || "",
+      "Trạng Thái": row.isSubmitted ? "Đã nộp bài" : "Chưa làm bài",
+      "Mã Đề Thi": row.maDe || "",
+      "Thời Gian Nộp": row.isSubmitted ? row.thoiGianNop : ""
+    };
+
+    const saItems = getStudentSaItems(row);
+
+    for (let c = 1; c <= maxSaCount; c++) {
+      const qObj = examSaQuestions[c - 1];
+      let colName = `Câu TLN ${c} (Trả lời ngắn)`;
+      if (qObj && qObj.noiDung) {
+        const shortPrompt = qObj.noiDung.slice(0, 35).replace(/[\r\n\t]+/g, " ");
+        const modeTag = qObj.cheDoCham === "thu_cong" ? "Thủ công" : "Tự động";
+        colName = `Câu ${c} (${qObj.diem || 0.5}đ - ${modeTag}): ${shortPrompt}...`;
+      }
+
+      let ansText = "";
+      if (row.isSubmitted) {
+        const foundAns = (qObj && qObj.id !== undefined)
+          ? saItems.find(a => String(a.qId) === String(qObj.id))
+          : saItems[c - 1];
+        const targetItem = foundAns || saItems[c - 1];
+        if (targetItem) {
+          ansText = (targetItem.traLoi && targetItem.traLoi !== "Chưa trả lời" && targetItem.traLoi !== "Chưa chọn")
+            ? targetItem.traLoi
+            : "";
+        }
+      }
+
+      rowObj[colName] = ansText;
+    }
+
+    rowObj["Điểm TL Ngắn (GV chấm)"] = (row.isSubmitted && row.diemTLN !== null && row.diemTLN !== undefined) ? row.diemTLN : "";
+    rowObj["Nhận Xét / Đánh Giá Của GV"] = "";
+
+    return rowObj;
+  });
+
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
+
+  const colWidths = [
+    { wch: 6 },
+    { wch: 10 },
+    { wch: 22 },
+    { wch: 14 },
+    { wch: 13 },
+    { wch: 10 },
+    { wch: 20 },
+    { wch: 14 },
+    { wch: 14 },
+    { wch: 20 }
+  ];
+
+  for (let c = 1; c <= maxSaCount; c++) {
+    colWidths.push({ wch: 44 });
+  }
+  colWidths.push({ wch: 24 });
+  colWidths.push({ wch: 30 });
+
+  worksheet["!cols"] = colWidths;
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "ChamTraLoiNgan");
+
+  const selectedClass = document.getElementById("selectFilterResultClass")?.value || "ALL";
+  const classTag = selectedClass !== "ALL" ? `Lop_${selectedClass.replace(/[\/\\?%*:|"<>]/g, "-")}_` : "";
+  const fileName = `Bang_Cham_Tra_Loi_Ngan_${classTag}${selectedMaDe}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+  XLSX.writeFile(workbook, fileName);
+  showToast("Xuất Excel thành công", `Đã tạo file danh sách chấm Câu trả lời ngắn: ${fileName}`, "success", 4000);
+}
+
+// ============================================================================
 // 10. MODAL CHI TIẾT BÀI LÀM
 // ============================================================================
 const detailModal = document.getElementById("detailModal");
@@ -8991,27 +9203,35 @@ function openStudentDetailModal(record) {
         // --- CÂU HỎI TRẢ LỜI NGẮN ---
         const studentSaAns = (item.traLoi && item.traLoi !== "Chưa trả lời" && item.traLoi !== "Chưa chọn") ? item.traLoi : "";
         const correctSaAns = item.dapAnDung || qObj?.dapAnDung || "";
+        const isManualSa = item.choChamThuCong === true || item.dung === null || qObj?.cheDoCham === "thu_cong";
+        let saScoreBadge = "";
+        if (isManualSa && item.dung === null) {
+          saScoreBadge = `<span class="review-score-tag" style="background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;">⏳ Chờ GV chấm thủ công (Tối đa ${qPoints} đ)</span>`;
+        } else if (item.dung) {
+          saScoreBadge = `<span class="review-score-tag correct">✔ Chính xác (+${item.diemDat !== undefined ? item.diemDat : qPoints}/${qPoints} đ)</span>`;
+        } else {
+          saScoreBadge = `<span class="review-score-tag incorrect">✘ Chưa đúng (0/${qPoints} đ)</span>`;
+        }
+        const saAnsColor = (isManualSa && item.dung === null) ? "#0f766e" : (item.dung ? "#16a34a" : "#dc2626");
         qCard.innerHTML = `
           <div class="review-header-flex">
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <span class="review-q-badge" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">Trả lời ngắn</span>
+              <span class="review-q-badge" style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a;">Trả lời ngắn${isManualSa ? ' (Thủ công)' : ''}</span>
               <strong style="color: #0f172a; font-size: 0.95rem;">Câu ${item.qId}</strong>
             </div>
             <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <span class="review-score-tag ${item.dung ? 'correct' : 'incorrect'}">
-                ${item.dung ? `✔ Chính xác (+${item.diemDat !== undefined ? item.diemDat : qPoints}/${qPoints} đ)` : `✘ Chưa đúng (0/${qPoints} đ)`}
-              </span>
+              ${saScoreBadge}
             </div>
           </div>
           <div class="review-q-prompt"><strong>Nội dung:</strong> ${escapeHtml(qPrompt)}</div>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.65rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.75rem 1rem; font-size: 0.9rem;">
             <div>
               <span style="color: #64748b; font-size: 0.8rem; display: block;">Thí sinh trả lời:</span>
-              <strong style="color: ${item.dung ? '#16a34a' : '#dc2626'}; font-size: 0.98rem;">${studentSaAns ? escapeHtml(studentSaAns) : '<em style="color:#94a3b8;">(Chưa nhập)</em>'}</strong>
+              <strong style="color: ${saAnsColor}; font-size: 0.98rem;">${studentSaAns ? escapeHtml(studentSaAns) : '<em style="color:#94a3b8;">(Chưa nhập)</em>'}</strong>
             </div>
             <div>
-              <span style="color: #64748b; font-size: 0.8rem; display: block;">Đáp án chuẩn:</span>
-              <strong style="color: #059669; font-size: 0.98rem;">${escapeHtml(correctSaAns)}</strong>
+              <span style="color: #64748b; font-size: 0.8rem; display: block;">${isManualSa ? 'Gợi ý / Tham khảo của GV:' : 'Đáp án chuẩn:'}</span>
+              <strong style="color: #059669; font-size: 0.98rem;">${correctSaAns ? escapeHtml(correctSaAns) : '<em style="color:#94a3b8;">(GV chấm trực tiếp từ bài làm)</em>'}</strong>
             </div>
           </div>
         `;
@@ -9287,7 +9507,7 @@ function populateSummaryClassDropdown(maDe) {
 async function loadSummaryScores(filterMaDe) {
   const tbody = document.getElementById("summaryScoresTableBody");
   if (tbody) {
-    tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; padding: 2.5rem; color: #94a3b8;">Đang tải bảng điểm tổng hợp...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 2.5rem; color: #94a3b8;">Đang tải bảng điểm tổng hợp...</td></tr>`;
   }
 
   const sInput = document.getElementById("searchSummaryStudentInput");
@@ -9384,19 +9604,39 @@ async function loadSummaryScores(filterMaDe) {
         if (!isNaN(pTL)) diemTL = Math.round(pTL * 100) / 100;
       }
 
+      let diemTLN = null;
+      const rawTLN = (r.diemTLN !== undefined && r.diemTLN !== null && r.diemTLN !== "")
+        ? r.diemTLN
+        : r.diemTraLoiNgan;
+      if (rawTLN !== undefined && rawTLN !== null && rawTLN !== "") {
+        const pTLN = parseFloat(String(rawTLN).replace(",", "."));
+        if (!isNaN(pTLN)) diemTLN = Math.round(pTLN * 100) / 100;
+      } else if (r.chiTietTraLoi) {
+        try {
+          const ct = typeof r.chiTietTraLoi === "string" ? JSON.parse(r.chiTietTraLoi) : r.chiTietTraLoi;
+          if (ct && !Array.isArray(ct) && ct.diemTLN !== undefined && ct.diemTLN !== null && ct.diemTLN !== "") {
+            const pTLN2 = parseFloat(String(ct.diemTLN).replace(",", "."));
+            if (!isNaN(pTLN2)) diemTLN = Math.round(pTLN2 * 100) / 100;
+          }
+        } catch (eCT) {}
+      }
+
       let tongDiem = null;
       if (r.tongDiem !== undefined && r.tongDiem !== null && r.tongDiem !== "") {
         const pTD = parseFloat(String(r.tongDiem).replace(",", "."));
         if (!isNaN(pTD)) tongDiem = Math.round(pTD * 100) / 100;
       }
       if (tongDiem === null) {
-        tongDiem = diemTL !== null ? Math.round((diemTN + diemTL) * 100) / 100 : diemTN;
+        tongDiem = (diemTL !== null || diemTLN !== null)
+          ? Math.round((diemTN + (diemTL || 0) + (diemTLN || 0)) * 100) / 100
+          : diemTN;
       }
 
       return {
         ...r,
         lop: normalizeClassName(r.lop),
         diemTN: diemTN,
+        diemTLN: diemTLN,
         diemTL: diemTL,
         tongDiem: tongDiem
       };
@@ -9406,7 +9646,7 @@ async function loadSummaryScores(filterMaDe) {
   } catch (err) {
     console.error("Lỗi tải điểm tổng hợp:", err);
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; padding: 2.5rem; color: #f87171;">Lỗi tải dữ liệu: ${err.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 2.5rem; color: #f87171;">Lỗi tải dữ liệu: ${err.message}</td></tr>`;
     }
   }
 }
@@ -9478,6 +9718,7 @@ function applySummaryFiltersAndRender() {
         maDe: r.maDe,
         tenKyThi: examName,
         diemTN: r.diemTN !== undefined ? r.diemTN : 0,
+        diemTLN: r.diemTLN !== undefined ? r.diemTLN : null,
         diemTL: r.diemTL !== undefined ? r.diemTL : null,
         tongDiem: r.tongDiem !== undefined ? r.tongDiem : (r.diemTN || 0),
         soCauDungSai: r.soCauDungSai || "--",
@@ -9506,6 +9747,7 @@ function applySummaryFiltersAndRender() {
             maDe: "--",
             tenKyThi: "",
             diemTN: "",
+            diemTLN: null,
             diemTL: null,
             tongDiem: "",
             soCauDungSai: "",
@@ -9549,6 +9791,7 @@ function applySummaryFiltersAndRender() {
             maDe: sub.maDe || selectedMaDe,
             tenKyThi: currentExamName,
             diemTN: sub.diemTN !== undefined ? sub.diemTN : 0,
+            diemTLN: sub.diemTLN !== undefined ? sub.diemTLN : null,
             diemTL: sub.diemTL !== undefined ? sub.diemTL : null,
             tongDiem: sub.tongDiem !== undefined ? sub.tongDiem : (sub.diemTN || 0),
             soCauDungSai: sub.soCauDungSai || "--",
@@ -9570,6 +9813,7 @@ function applySummaryFiltersAndRender() {
             maDe: selectedMaDe,
             tenKyThi: currentExamName,
             diemTN: "",
+            diemTLN: null,
             diemTL: null,
             tongDiem: "",
             soCauDungSai: "",
@@ -9597,6 +9841,7 @@ function applySummaryFiltersAndRender() {
         maDe: r.maDe,
         tenKyThi: currentExamName,
         diemTN: r.diemTN !== undefined ? r.diemTN : 0,
+        diemTLN: r.diemTLN !== undefined ? r.diemTLN : null,
         diemTL: r.diemTL !== undefined ? r.diemTL : null,
         tongDiem: r.tongDiem !== undefined ? r.tongDiem : (r.diemTN || 0),
         soCauDungSai: r.soCauDungSai || "--",
@@ -9676,16 +9921,22 @@ function computeSummaryMetrics(results) {
   if (submittedCount === 0) {
     document.getElementById("metricSummaryAvgTN").textContent = "0.0";
     document.getElementById("metricSummaryAvgTL").textContent = "0.0";
+    const avgTlnEl = document.getElementById("metricSummaryAvgTLN");
+    if (avgTlnEl) avgTlnEl.textContent = "0.0";
     document.getElementById("metricSummaryAvgTotal").textContent = "0.0";
     document.getElementById("metricSummaryPassRate").textContent = "0%";
     const countEl = document.getElementById("metricSummaryGradedTLCount");
     if (countEl) countEl.textContent = "0 bài đã có điểm TL";
+    const countTlnEl = document.getElementById("metricSummaryGradedTLNCount");
+    if (countTlnEl) countTlnEl.textContent = "0 bài đã có điểm TL Ngắn";
     return;
   }
 
   let sumTN = 0;
   let sumTL = 0;
   let gradedTLCount = 0;
+  let sumTLN = 0;
+  let gradedTLNCount = 0;
   let sumTotal = 0;
   let passedCount = 0;
 
@@ -9698,6 +9949,11 @@ function computeSummaryMetrics(results) {
       gradedTLCount++;
     }
 
+    if (r.diemTLN !== null && r.diemTLN !== undefined && !isNaN(Number(r.diemTLN))) {
+      sumTLN += Number(r.diemTLN);
+      gradedTLNCount++;
+    }
+
     const tot = Number(r.tongDiem) || tn;
     sumTotal += tot;
     if (tot >= 5.0) passedCount++;
@@ -9705,17 +9961,24 @@ function computeSummaryMetrics(results) {
 
   const avgTN = submittedCount > 0 ? (Math.round((sumTN / submittedCount) * 100) / 100) : 0;
   const avgTL = gradedTLCount > 0 ? (Math.round((sumTL / gradedTLCount) * 100) / 100) : 0;
+  const avgTLN = gradedTLNCount > 0 ? (Math.round((sumTLN / gradedTLNCount) * 100) / 100) : 0;
   const avgTotal = submittedCount > 0 ? (Math.round((sumTotal / submittedCount) * 100) / 100) : 0;
   const passRate = submittedCount > 0 ? Math.round((passedCount / submittedCount) * 100) : 0;
 
   document.getElementById("metricSummaryAvgTN").textContent = avgTN;
   document.getElementById("metricSummaryAvgTL").textContent = avgTL;
+  const avgTlnEl = document.getElementById("metricSummaryAvgTLN");
+  if (avgTlnEl) avgTlnEl.textContent = avgTLN;
   document.getElementById("metricSummaryAvgTotal").textContent = avgTotal;
   document.getElementById("metricSummaryPassRate").textContent = `${passRate}%`;
 
   const countEl = document.getElementById("metricSummaryGradedTLCount");
   if (countEl) {
     countEl.textContent = `${gradedTLCount} / ${submittedCount} bài đã có điểm TL`;
+  }
+  const countTlnEl = document.getElementById("metricSummaryGradedTLNCount");
+  if (countTlnEl) {
+    countTlnEl.textContent = `${gradedTLNCount} / ${submittedCount} bài đã có điểm TL Ngắn`;
   }
 }
 
@@ -9727,7 +9990,7 @@ function renderSummaryScoresTable(data) {
   if (!tbody) return;
 
   if (!data || data.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; padding: 2.5rem; color: #94a3b8;">Không có dữ liệu phù hợp với bộ lọc hiện tại.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" style="text-align: center; padding: 2.5rem; color: #94a3b8;">Không có dữ liệu phù hợp với bộ lọc hiện tại.</td></tr>`;
     renderSummaryPagination(0, 0, 0);
     return;
   }
@@ -9753,6 +10016,15 @@ function renderSummaryScoresTable(data) {
       tnDisplay = `<span style="background: #eff6ff; color: #1e40af; font-weight: 800; padding: 3px 8px; border-radius: 6px; border: 1px solid #bfdbfe; display: inline-block;">${row.diemTN}</span>`;
     }
 
+    let tlnDisplay = '<span style="color: #cbd5e1;">--</span>';
+    if (row.isSubmitted) {
+      if (row.diemTLN !== null && row.diemTLN !== undefined) {
+        tlnDisplay = `<span style="background: #fffbeb; color: #b45309; font-weight: 800; padding: 3px 8px; border-radius: 6px; border: 1px solid #fde68a; display: inline-block;">${row.diemTLN}</span>`;
+      } else {
+        tlnDisplay = `<span style="color: #94a3b8; font-size: 0.8rem; font-style: italic;">--</span>`;
+      }
+    }
+
     let tlDisplay = '<span style="color: #cbd5e1;">--</span>';
     if (row.isSubmitted) {
       if (row.diemTL !== null && row.diemTL !== undefined) {
@@ -9764,7 +10036,7 @@ function renderSummaryScoresTable(data) {
 
     let totalDisplay = '<span style="color: #cbd5e1;">--</span>';
     if (row.isSubmitted) {
-      if (row.diemTL !== null && row.diemTL !== undefined) {
+      if ((row.diemTL !== null && row.diemTL !== undefined) || (row.diemTLN !== null && row.diemTLN !== undefined)) {
         totalDisplay = `<strong style="background: #fefce8; color: #854d0e; font-weight: 900; font-size: 0.98rem; padding: 3px 9px; border-radius: 7px; border: 1.5px solid #fde047; display: inline-block; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">${row.tongDiem}</strong>`;
       } else {
         totalDisplay = `<strong style="color: #1e40af; font-weight: 800; font-size: 0.95rem;">${row.diemTN}</strong>`;
@@ -9784,6 +10056,7 @@ function renderSummaryScoresTable(data) {
         <td>${formatDob(row.ngaySinh)}</td>
         <td>${row.gioiTinh || "--"}</td>
         <td style="text-align: center;">${tnDisplay}</td>
+        <td style="text-align: center;">${tlnDisplay}</td>
         <td style="text-align: center;">${tlDisplay}</td>
         <td style="text-align: center;">${totalDisplay}</td>
         <td style="font-size: 0.82rem; color: #475569;">${row.soCauDungSai || "--"}</td>
@@ -10009,6 +10282,26 @@ function setupSummaryTabEvents() {
     });
   }
 
+  const btnUploadSA = document.getElementById("btnSummaryUploadShortAnswerScores");
+  const inputSAFile = document.getElementById("inputSummaryShortAnswerFile");
+  if (btnUploadSA && inputSAFile) {
+    btnUploadSA.addEventListener("click", () => {
+      if (isBGHAccount()) {
+        alert("Tài khoản Ban Giám Hiệu ở chế độ Chỉ xem, không được chỉnh sửa điểm!");
+        return;
+      }
+      const curExam = document.getElementById("selectFilterExamSummary")?.value || "ALL";
+      if (curExam === "ALL") {
+        showToast("Chọn đề thi", "Vui lòng chọn một Bài kiểm tra cụ thể trước khi tải file điểm Câu trả lời ngắn lên!", "warning", 3500);
+        return;
+      }
+      inputSAFile.value = "";
+      inputSAFile.click();
+    });
+
+    inputSAFile.addEventListener("change", (e) => handleEssayFileSelected(e, "short_answer"));
+  }
+
   const btnUpload = document.getElementById("btnSummaryUploadScores");
   const inputFile = document.getElementById("inputSummaryEssayFile");
   if (btnUpload && inputFile) {
@@ -10026,7 +10319,7 @@ function setupSummaryTabEvents() {
       inputFile.click();
     });
 
-    inputFile.addEventListener("change", handleEssayFileSelected);
+    inputFile.addEventListener("change", (e) => handleEssayFileSelected(e, "essay"));
   }
 
   setupConfirmEssayScoresModalEvents();
@@ -10038,9 +10331,9 @@ function setupSummaryTabEvents() {
 }
 
 /**
- * Xử lý khi người dùng chọn file Excel chấm tự luận để tải lên
+ * Xử lý khi người dùng chọn file Excel chấm Tự luận hoặc Câu trả lời ngắn để tải lên
  */
-function handleEssayFileSelected(e) {
+function handleEssayFileSelected(e, importType = "essay") {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
 
@@ -10067,7 +10360,7 @@ function handleEssayFileSelected(e) {
         return;
       }
 
-      processParsedEssayScores(jsonData, file.name, selectedMaDe, examTitle);
+      processParsedEssayScores(jsonData, file.name, selectedMaDe, examTitle, importType);
     } catch (parseErr) {
       console.error("Lỗi đọc file Excel:", parseErr);
       showToast("Lỗi đọc file", "Không thể đọc nội dung file Excel: " + parseErr.message, "error", 4000);
@@ -10079,7 +10372,9 @@ function handleEssayFileSelected(e) {
 /**
  * So khớp học sinh từ file Excel với dữ liệu hệ thống và mở Modal xác nhận
  */
-function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
+function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle, importType = "essay") {
+  const isSA = importType === "short_answer";
+  const typeLabelShort = isSA ? "TL Ngắn" : "TL";
   const examSubs = summaryRawResultsList.filter(r => selectedMaDe === "ALL" || r.maDe === selectedMaDe);
 
   const matchedList = [];
@@ -10090,9 +10385,9 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
     let rawName = "";
     let rawClass = "";
     let rawMaDe = "";
-    let essayColKey = null;
+    let scoreColKey = null;
 
-    // 1. Quét tìm các cột thông tin học sinh và cột điểm tự luận
+    // 1. Quét tìm các cột thông tin học sinh và cột điểm tương ứng
     Object.keys(row).forEach(key => {
       const k = key.trim().toLowerCase();
       const val = row[key];
@@ -10107,27 +10402,45 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
         rawMaDe = String(val !== undefined && val !== null ? val : "").trim();
       }
 
-      if (k.includes("tự luận") || k.includes("tu luan") || k.includes("điểm tl") || k.includes("diem tl") || k.includes("gv chấm") || k.match(/^(điểm\s*tự\s*luận|điểm\s*tl|diem\s*tu\s*luan|diem\s*tl)/i)) {
-        essayColKey = key;
+      if (isSA) {
+        if (
+          k.includes("trả lời ngắn") ||
+          k.includes("tra loi ngan") ||
+          k.includes("tl ngắn") ||
+          k.includes("tl ngan") ||
+          k.includes("điểm tln") ||
+          k.includes("diem tln") ||
+          (k.includes("gv chấm") && !k.includes("tự luận") && !k.includes("tu luan"))
+        ) {
+          scoreColKey = key;
+        }
+      } else {
+        if (k.includes("tự luận") || k.includes("tu luan") || k.includes("điểm tl") || k.includes("diem tl") || k.includes("gv chấm") || k.match(/^(điểm\s*tự\s*luận|điểm\s*tl|diem\s*tu\s*luan|diem\s*tl)/i)) {
+          scoreColKey = key;
+        }
       }
     });
 
-    // 2. Nếu file không có chữ "tự luận", fallback tìm cột điểm duy nhất (nhưng không chọn cột trắc nghiệm)
-    if (!essayColKey) {
+    // 2. Fallback tìm cột điểm duy nhất (không trùng cột Trắc nghiệm hay loại còn lại)
+    if (!scoreColKey) {
       Object.keys(row).forEach(key => {
         const k = key.trim().toLowerCase();
         if (!k.includes("trắc nghiệm") && !k.includes("trac nghiem") && !k.includes("tn") && k.match(/^(điểm|diem|score|points)/i)) {
-          essayColKey = key;
+          if (isSA && !k.includes("tự luận") && !k.includes("tu luan")) {
+            scoreColKey = key;
+          } else if (!isSA && !k.includes("trả lời ngắn") && !k.includes("tl ngắn") && !k.includes("tln")) {
+            scoreColKey = key;
+          }
         }
       });
     }
 
-    const rawScore = essayColKey ? row[essayColKey] : undefined;
+    const rawScore = scoreColKey ? row[scoreColKey] : undefined;
     const isBlankScore = (rawScore === "" || rawScore === null || rawScore === undefined || String(rawScore).trim() === "");
 
     const parsedMaDe = rawMaDe || selectedMaDe;
 
-    let scoreTL = null;
+    let scoreVal = null;
     if (!isBlankScore) {
       const pScore = parseFloat(String(rawScore).replace(",", "."));
       if (isNaN(pScore) || pScore < 0) {
@@ -10138,13 +10451,14 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
           usernameHS: rawHS || "--",
           diemTN: "--",
           diemTL: String(rawScore),
+          diemTLN: String(rawScore),
           displayTL: String(rawScore),
           tongDiem: "--",
           statusText: "Điểm không hợp lệ"
         });
         return;
       }
-      scoreTL = Math.round(pScore * 100) / 100;
+      scoreVal = Math.round(pScore * 100) / 100;
     }
 
     const targetUser = rawHS.toLowerCase();
@@ -10173,8 +10487,8 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
         }
         const stName = String(st.hoTen || "").trim().toLowerCase();
         const stClass = normalizeClassName(st.lop).toUpperCase();
-        if (targetName && stName && targetName === sName) {
-          if (!targetClass || !stClass || targetClass === sClass) return true;
+        if (targetName && stName && targetName === stName) {
+          if (!targetClass || !stClass || targetClass === stClass) return true;
         }
         return false;
       });
@@ -10182,7 +10496,11 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
 
     if (foundSub) {
       const diemTN = Number(foundSub.diemTN) || 0;
-      const tongDiem = (scoreTL !== null) ? Math.round((diemTN + scoreTL) * 100) / 100 : diemTN;
+      const existingTL = Number(foundSub.diemTL) || 0;
+      const existingTLN = Number(foundSub.diemTLN) || 0;
+      const tongDiem = isSA
+        ? Math.round((diemTN + existingTL + (scoreVal !== null ? scoreVal : 0)) * 100) / 100
+        : Math.round((diemTN + (scoreVal !== null ? scoreVal : 0) + existingTLN) * 100) / 100;
 
       matchedList.push({
         stt: idx + 1,
@@ -10191,10 +10509,11 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
         usernameHS: foundSub.usernameHS || rawHS,
         maDe: foundSub.maDe || parsedMaDe,
         diemTN: diemTN,
-        diemTL: (scoreTL !== null ? scoreTL : ""),
-        displayTL: (scoreTL !== null ? scoreTL : '<span style="color: #64748b; font-style: italic;">(Để trống)</span>'),
+        diemTL: isSA ? (foundSub.diemTL ?? "") : (scoreVal !== null ? scoreVal : ""),
+        diemTLN: isSA ? (scoreVal !== null ? scoreVal : "") : (foundSub.diemTLN ?? ""),
+        displayTL: (scoreVal !== null ? scoreVal : '<span style="color: #64748b; font-style: italic;">(Để trống)</span>'),
         tongDiem: tongDiem,
-        statusText: (scoreTL !== null ? "Khớp thành công" : "Khớp (Để trống điểm TL)")
+        statusText: (scoreVal !== null ? "Khớp thành công" : `Khớp (Để trống điểm ${typeLabelShort})`)
       });
     } else if (foundStudentBase) {
       matchedList.push({
@@ -10204,9 +10523,10 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
         usernameHS: foundStudentBase.username || rawHS,
         maDe: parsedMaDe,
         diemTN: 0,
-        diemTL: (scoreTL !== null ? scoreTL : ""),
-        displayTL: (scoreTL !== null ? scoreTL : '<span style="color: #64748b; font-style: italic;">(Để trống)</span>'),
-        tongDiem: (scoreTL !== null ? scoreTL : 0),
+        diemTL: isSA ? "" : (scoreVal !== null ? scoreVal : ""),
+        diemTLN: isSA ? (scoreVal !== null ? scoreVal : "") : "",
+        displayTL: (scoreVal !== null ? scoreVal : '<span style="color: #64748b; font-style: italic;">(Để trống)</span>'),
+        tongDiem: (scoreVal !== null ? scoreVal : 0),
         statusText: "Khớp theo CSDL lớp (Chưa nộp TN)"
       });
     } else {
@@ -10216,8 +10536,9 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
         hoTen: rawName || "--",
         usernameHS: rawHS || "--",
         diemTN: "--",
-        diemTL: (scoreTL !== null ? scoreTL : ""),
-        displayTL: (scoreTL !== null ? scoreTL : '<span style="color: #64748b; font-style: italic;">(Để trống)</span>'),
+        diemTL: isSA ? "" : (scoreVal !== null ? scoreVal : ""),
+        diemTLN: isSA ? (scoreVal !== null ? scoreVal : "") : "",
+        displayTL: (scoreVal !== null ? scoreVal : '<span style="color: #64748b; font-style: italic;">(Để trống)</span>'),
         tongDiem: "--",
         statusText: "Không tìm thấy học sinh trong kỳ thi này"
       });
@@ -10230,21 +10551,42 @@ function processParsedEssayScores(rows, fileName, selectedMaDe, examTitle) {
   }
 
   pendingImportEssayScores = {
+    importType: importType,
     fileName: fileName,
     maDe: selectedMaDe,
     examTitle: examTitle,
     scores: matchedList
   };
 
-  openConfirmEssayScoresModal(fileName, examTitle, matchedList, unmatchedList);
+  openConfirmEssayScoresModal(fileName, examTitle, matchedList, unmatchedList, importType);
 }
 
 /**
- * Hiển thị Modal Xem Trước & Xác Nhận Điểm Tự Luận
+ * Hiển thị Modal Xem Trước & Xác Nhận Điểm Tự Luận / Câu Trả Lời Ngắn
  */
-function openConfirmEssayScoresModal(fileName, examTitle, matchedList, unmatchedList) {
+function openConfirmEssayScoresModal(fileName, examTitle, matchedList, unmatchedList, importType = "essay") {
   const modal = document.getElementById("modalConfirmEssayScores");
   if (!modal) return;
+
+  const isSA = importType === "short_answer";
+  const titleEl = document.getElementById("confirmEssayModalTitle");
+  if (titleEl) {
+    titleEl.textContent = isSA
+      ? "Xem Trước & Xác Nhận Nhập Điểm Câu Trả Lời Ngắn"
+      : "Xem Trước & Xác Nhận Nhập Điểm Tự Luận";
+  }
+  const colHeaderEl = document.getElementById("confirmEssayModalScoreColHeader");
+  if (colHeaderEl) {
+    colHeaderEl.textContent = isSA ? "Điểm TL Ngắn mới" : "Điểm TL mới";
+    colHeaderEl.style.color = isSA ? "#b45309" : "#0f766e";
+    colHeaderEl.style.background = isSA ? "#fffbeb" : "#f0fdfa";
+  }
+  const footerNoteEl = document.getElementById("confirmEssayModalFooterNote");
+  if (footerNoteEl) {
+    footerNoteEl.textContent = isSA
+      ? "💡 Sau khi xác nhận, hệ thống sẽ lưu điểm Câu trả lời ngắn và cộng tổng điểm vào cả Sheet GV và Sheet Trung tâm."
+      : "💡 Sau khi xác nhận, hệ thống sẽ lưu điểm tự luận và tổng điểm vào cả Sheet GV và Sheet Trung tâm.";
+  }
 
   document.getElementById("essayImportExamTitle").textContent = examTitle;
   document.getElementById("essayImportFileName").textContent = fileName;
@@ -10269,7 +10611,7 @@ function openConfirmEssayScoresModal(fileName, examTitle, matchedList, unmatched
         <td><strong>${r.hoTen}</strong></td>
         <td style="font-size: 0.82rem; color: #64748b;">${r.usernameHS}</td>
         <td style="text-align: center; font-weight: 700; color: #1e40af;">${r.diemTN}</td>
-        <td style="text-align: center; font-weight: 800; color: #0f766e;">${r.displayTL !== undefined ? r.displayTL : r.diemTL}</td>
+        <td style="text-align: center; font-weight: 800; color: ${isSA ? '#b45309' : '#0f766e'};">${r.displayTL !== undefined ? r.displayTL : (isSA ? r.diemTLN : r.diemTL)}</td>
         <td style="text-align: center; font-weight: 900; color: #854d0e;">${r.tongDiem}</td>
         <td style="text-align: center;">${statusBadge}</td>
       </tr>
@@ -10281,7 +10623,7 @@ function openConfirmEssayScoresModal(fileName, examTitle, matchedList, unmatched
 }
 
 /**
- * Gắn sự kiện cho Modal Xác Nhận Lưu Điểm Tự Luận
+ * Gắn sự kiện cho Modal Xác Nhận Lưu Điểm Tự Luận / Trả Lời Ngắn
  */
 function setupConfirmEssayScoresModalEvents() {
   const modal = document.getElementById("modalConfirmEssayScores");
@@ -10306,31 +10648,41 @@ function setupConfirmEssayScoresModalEvents() {
   if (btnSubmit) {
     btnSubmit.addEventListener("click", async () => {
       if (!pendingImportEssayScores || !pendingImportEssayScores.scores || pendingImportEssayScores.scores.length === 0) {
-        showToast("Lỗi", "Không có dữ liệu điểm tự luận để lưu!", "warning");
+        showToast("Lỗi", "Không có dữ liệu điểm để lưu!", "warning");
         return;
       }
+
+      const isSA = pendingImportEssayScores.importType === "short_answer";
+      const labelType = isSA ? "câu trả lời ngắn" : "tự luận";
 
       btnSubmit.disabled = true;
       const origHtml = btnSubmit.innerHTML;
       btnSubmit.innerHTML = `
         <svg class="spin-animation" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
-        <span>Đang ghi nhận điểm vào Google Sheets...</span>
+        <span>Đang ghi nhận điểm ${labelType} vào Google Sheets...</span>
       `;
 
       try {
         const uGV = currentTeacher?.username || "";
         const targetMaDe = pendingImportEssayScores.maDe;
         const payload = {
-          action: "importEssayScores",
+          action: isSA ? "importShortAnswerScores" : "importEssayScores",
           usernameGV: uGV,
           maDe: targetMaDe,
-          scores: pendingImportEssayScores.scores.map(s => ({
-            usernameHS: s.usernameHS,
-            hoTen: s.hoTen,
-            lop: s.lop,
-            maDe: s.maDe,
-            diemTuLuan: (s.diemTL !== undefined && s.diemTL !== null) ? s.diemTL : ""
-          }))
+          scores: pendingImportEssayScores.scores.map(s => {
+            const base = {
+              usernameHS: s.usernameHS,
+              hoTen: s.hoTen,
+              lop: s.lop,
+              maDe: s.maDe
+            };
+            if (isSA) {
+              base.diemTLN = (s.diemTLN !== undefined && s.diemTLN !== null) ? s.diemTLN : "";
+            } else {
+              base.diemTuLuan = (s.diemTL !== undefined && s.diemTL !== null) ? s.diemTL : "";
+            }
+            return base;
+          })
         };
 
         const targetApi = (isAdminRole() && adminActiveApiUrl) ? adminActiveApiUrl : API_URL;
@@ -10354,20 +10706,20 @@ function setupConfirmEssayScoresModalEvents() {
               body: JSON.stringify(payload)
             });
           } catch (eHub) {
-            console.warn("Đồng bộ điểm tự luận lên Hub:", eHub);
+            console.warn(`Đồng bộ điểm ${labelType} lên Hub:`, eHub);
           }
         }
 
         const count = result?.updatedCount !== undefined ? result.updatedCount : pendingImportEssayScores.scores.length;
 
-        showToast("Cập nhật thành công!", `Đã lưu điểm tự luận và cộng tổng điểm cho ${count} học sinh vào Google Sheets!`, "success", 4500);
+        showToast("Cập nhật thành công!", `Đã lưu điểm ${labelType} và cộng tổng điểm cho ${count} học sinh vào Google Sheets!`, "success", 4500);
         closeModal();
 
         await loadSummaryScores(targetMaDe);
 
       } catch (err) {
-        console.error("Lỗi lưu điểm tự luận:", err);
-        showToast("Lỗi lưu điểm", "Không thể lưu điểm tự luận: " + err.message, "error", 4000);
+        console.error(`Lỗi lưu điểm ${labelType}:`, err);
+        showToast("Lỗi lưu điểm", `Không thể lưu điểm ${labelType}: ` + err.message, "error", 4000);
       } finally {
         btnSubmit.disabled = false;
         btnSubmit.innerHTML = origHtml;
@@ -10404,8 +10756,9 @@ function exportSummaryScoresExcel() {
     "Mã Đề Thi": row.maDe || "",
     "Tên Kỳ Thi": row.tenKyThi || "",
     "Điểm Trắc Nghiệm": row.isSubmitted ? row.diemTN : "",
+    "Điểm TL Ngắn": (row.isSubmitted && row.diemTLN !== null && row.diemTLN !== undefined) ? row.diemTLN : "",
     "Điểm Tự Luận": (row.isSubmitted && row.diemTL !== null) ? row.diemTL : "",
-    "Tổng Điểm (TN + TL)": row.isSubmitted ? row.tongDiem : "",
+    "Tổng Điểm (TN + TLN + TL)": row.isSubmitted ? row.tongDiem : "",
     "Số Câu Đúng": row.isSubmitted ? (row.soCauDungSai || "") : "",
     "Thời Gian Nộp": row.isSubmitted ? (row.thoiGianNop || "") : "",
     "Trạng Thái": row.isSubmitted ? "Đã nộp bài" : "Chưa làm bài"
@@ -10423,8 +10776,9 @@ function exportSummaryScoresExcel() {
     { wch: 14 },
     { wch: 28 },
     { wch: 16 },
+    { wch: 14 },
     { wch: 16 },
-    { wch: 18 },
+    { wch: 20 },
     { wch: 16 },
     { wch: 20 },
     { wch: 14 }

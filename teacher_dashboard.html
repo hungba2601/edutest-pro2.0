@@ -987,6 +987,18 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
               </svg>
               <span>Xuất Excel Tự Luận (.xlsx)</span>
             </button>
+
+            <button type="button" id="btnExportShortAnswerExcel" class="btn-export-excel btn-export-short-answer"
+              style="background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); border-color: #d97706; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);"
+              title="Xuất danh sách bài làm câu trả lời ngắn của thí sinh theo các cột câu hỏi để giáo viên chấm nhanh">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+                <path d="M8 13h8" />
+                <path d="M8 17h5" />
+              </svg>
+              <span>Xuất Excel Câu Trả Lời Ngắn (.xlsx)</span>
+            </button>
           </div>
 
           <!-- CỘT GIỮA: 3 NÚT (TẤT CẢ / ĐÃ LÀM / CHƯA LÀM) NẰM CHÍNH GIỮA -->
@@ -1137,15 +1149,27 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
             📊
           </div>
           <div>
-            <div style="font-weight: 800; color: #0f172a; font-size: 1rem;">Bảng Điểm Tổng Hợp: Trắc Nghiệm &amp; Tự
-              Luận</div>
+            <div style="font-weight: 800; color: #0f172a; font-size: 1rem;">Bảng Điểm Tổng Hợp: Trắc Nghiệm, Trả Lời
+              Ngắn &amp; Tự Luận</div>
             <div style="font-size: 0.82rem; color: #64748b; margin-top: 2px;">
-              Nhập điểm tự luận từ file Excel đã chấm → Hệ thống tự động so khớp, cộng Tổng điểm và đồng bộ lên Google
-              Sheets.
+              Nhập điểm câu trả lời ngắn / tự luận từ file Excel đã chấm → Hệ thống tự động so khớp, cộng Tổng điểm và
+              đồng bộ lên Google Sheets.
             </div>
           </div>
         </div>
         <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <!-- Nút Nhập Điểm Câu Trả Lời Ngắn (Upload) -->
+          <button type="button" id="btnSummaryUploadShortAnswerScores" class="btn-summary-action btn-summary-upload-sa"
+            style="background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); border: 1.5px solid #d97706; color: #ffffff; font-weight: 700; font-size: 0.84rem; padding: 0.5rem 1.05rem; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(217,119,6,0.35); transition: all 0.2s;"
+            title="Tải file Excel đã chấm điểm câu trả lời ngắn để hệ thống tự động ghi nhận vào sổ điểm">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>Nhập Điểm Câu Trả Lời Ngắn</span>
+          </button>
+          <input type="file" id="inputSummaryShortAnswerFile" accept=".xlsx, .xls" style="display: none;">
           <!-- Nút Nhập Điểm Tự Luận (Upload) -->
           <button type="button" id="btnSummaryUploadScores" class="btn-summary-action btn-summary-upload"
             style="background: linear-gradient(135deg, #0d9488 0%, #059669 100%); border: 1.5px solid #059669; color: #ffffff; font-weight: 700; font-size: 0.84rem; padding: 0.5rem 1.05rem; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 10px rgba(13,148,136,0.35); transition: all 0.2s;"
@@ -1303,9 +1327,14 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
           <span class="metric-desc" id="metricSummaryGradedTLCount">0 bài đã có điểm TL</span>
         </div>
         <div class="metric-card">
+          <span class="metric-title">Điểm TL Ngắn TB</span>
+          <span class="metric-val" id="metricSummaryAvgTLN" style="color: #d97706;">0.0</span>
+          <span class="metric-desc" id="metricSummaryGradedTLNCount">0 bài đã có điểm TL Ngắn</span>
+        </div>
+        <div class="metric-card">
           <span class="metric-title">Tổng Điểm Trung Bình</span>
           <span class="metric-val highlight" id="metricSummaryAvgTotal">0.0</span>
-          <span class="metric-desc">TN + TL (Thang 10)</span>
+          <span class="metric-desc">TN + TL Ngắn + TL</span>
         </div>
         <div class="metric-card">
           <span class="metric-title">Tỉ lệ đạt (Tổng &gt;= 5.0)</span>
@@ -1347,6 +1376,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
                 <th>Ngày sinh</th>
                 <th>Giới tính</th>
                 <th style="background: #eff6ff; color: #1e40af; text-align: center; font-weight: 800;">Điểm TN</th>
+                <th style="background: #fffbeb; color: #b45309; text-align: center; font-weight: 800;">Điểm TL Ngắn</th>
                 <th style="background: #f0fdfa; color: #0f766e; text-align: center; font-weight: 800;">Điểm TL</th>
                 <th style="background: #fefce8; color: #854d0e; text-align: center; font-weight: 800;">Tổng Điểm</th>
                 <th>Số câu đúng</th>
@@ -1356,7 +1386,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
             </thead>
             <tbody id="summaryScoresTableBody">
               <tr>
-                <td colspan="11" style="text-align: center; padding: 2.5rem; color: #94a3b8;">
+                <td colspan="12" style="text-align: center; padding: 2.5rem; color: #94a3b8;">
                   Chọn kỳ kiểm tra và bấm "Lọc kết quả" để tải bảng điểm tổng hợp.
                 </td>
               </tr>
@@ -1930,10 +1960,10 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
             📝
           </div>
           <div>
-            <h3
+            <h3 id="confirmEssayModalTitle"
               style="margin: 0 !important; font-size: 1.15rem !important; font-weight: 800 !important; color: #0f766e !important;">
               Xem Trước &amp; Xác Nhận Nhập Điểm Tự Luận</h3>
-            <p style="margin: 0 !important; font-size: 0.78rem !important; color: #64748b !important;">Kiểm tra danh
+            <p id="confirmEssayModalDesc" style="margin: 0 !important; font-size: 0.78rem !important; color: #64748b !important;">Kiểm tra danh
               sách học sinh khớp dữ liệu trước khi lưu vào Google Sheets</p>
           </div>
         </div>
@@ -1975,7 +2005,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
                 <th>Họ và Tên</th>
                 <th>Tài khoản</th>
                 <th style="background: #eff6ff; color: #1e40af; text-align: center;">Điểm TN</th>
-                <th style="background: #f0fdfa; color: #0f766e; text-align: center;">Điểm TL mới</th>
+                <th id="confirmEssayModalScoreColHeader" style="background: #f0fdfa; color: #0f766e; text-align: center;">Điểm TL mới</th>
                 <th style="background: #fefce8; color: #854d0e; text-align: center;">Tổng Điểm mới</th>
                 <th style="text-align: center;">Trạng thái</th>
               </tr>
@@ -1989,7 +2019,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
 
       <div class="modal-footer"
         style="padding: 1rem 1.5rem; background: #f8fafc; border-top: 1.5px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
-        <div style="font-size: 0.82rem; color: #64748b;">
+        <div id="confirmEssayModalFooterNote" style="font-size: 0.82rem; color: #64748b;">
           💡 Sau khi xác nhận, hệ thống sẽ lưu điểm tự luận và tổng điểm vào cả Sheet GV và Sheet Trung tâm.
         </div>
         <div style="display: flex; gap: 0.75rem;">
@@ -3497,7 +3527,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
   </div>
 
   <!-- Dữ liệu mã nguồn Teacher_Code.gs chuẩn 5 Sheet hỗ trợ sao chép 1 chạm -->
-  <script src="js/gas_code_content.js?v=5.0"></script>
+  <script src="js/gas_code_content.js?v=5.1"></script>
   <!-- Background Music (Love Story, Sealed With a Kiss & Woman in Love 30%) -->
   <script src="js/bg_music.js?v=2.6"></script>
   <!-- Script đồng bộ thanh Bottom Navigation Tabs mượt mà trên mobile -->
@@ -3839,7 +3869,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
     </div>
   </div>
 
-  <script src="js/teacher.js?v=14.6"></script>
+  <script src="js/teacher.js?v=14.7"></script>
 </body>
 
 </html>
