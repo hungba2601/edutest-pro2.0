@@ -34,7 +34,7 @@
 
   <!-- Style CSS -->
   <link rel="stylesheet" href="css/style.css?v=2.2">
-  <link rel="stylesheet" href="css/teacher.css?v=9.2">
+  <link rel="stylesheet" href="css/teacher.css?v=9.3">
   <link rel="stylesheet" href="css/bg_music.css?v=2.0">
 </head>
 
@@ -957,11 +957,11 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
           </button>
         </div>
 
-        <!-- HÀNG 2: THAO TÁC XUẤT FILE & 3 NÚT LỌC (TẤT CẢ / ĐÃ LÀM / CHƯA LÀM ĐƯỢC ĐẶT CHÍNH GIỮA) -->
+        <!-- HÀNG 2: THAO TÁC XUẤT FILE, BỘ LỌC TRẠNG THÁI & NÚT LÀM MỚI DÀN ĐỀU CHIỀU NGANG -->
         <div class="filter-right"
-          style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; padding-top: 0.75rem; border-top: 1px dashed #e2e8f0; flex-wrap: wrap;">
-          <!-- CỘT TRÁI: 2 NÚT XUẤT EXCEL -->
-          <div style="display: flex; gap: 0.65rem; align-items: center; flex: 1; min-width: 310px;">
+          style="display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; width: 100%; padding-top: 0.75rem; border-top: 1px dashed #e2e8f0; flex-wrap: wrap;">
+          <!-- CỘT TRÁI: 3 NÚT XUẤT EXCEL -->
+          <div style="display: flex; gap: 0.55rem; align-items: center; flex-wrap: wrap; flex: 0 1 auto;">
             <button type="button" id="btnExportExcel" class="btn-export-excel"
               title="Xuất bảng điểm trắc nghiệm của thí sinh (.xlsx)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1024,7 +1024,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
 
           <!-- CỘT PHẢI: NÚT LÀM MỚI DANH SÁCH & NÚT CẤU HÌNH NHANH XEM LẠI BÀI -->
           <div
-            style="display: flex; justify-content: flex-start; align-items: center; flex: 1; min-width: 170px; padding-left: 0.5rem; gap: 8px; flex-wrap: wrap;">
+            style="display: flex; justify-content: flex-end; align-items: center; flex: 0 1 auto; gap: 8px; flex-wrap: wrap;">
             <button type="button" id="btnRefreshResults" class="btn-secondary-sm"
               title="Tải lại kết quả thi và danh sách học sinh mới nhất từ Google Sheets"
               style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 0.95rem; border-radius: 9px; font-weight: 700; font-size: 0.85rem; background: #ffffff; border: 1.5px solid #cbd5e1; color: #334155; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05); white-space: nowrap;">
