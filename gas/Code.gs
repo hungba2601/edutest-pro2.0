@@ -3989,6 +3989,110 @@ function isShortAnswerMatch(userAns, expectedAns) {
   return false;
 }
 
+function buildSafeKetQuaDetailJson(detailObj) {
+  const MAX_CELL_CHARS = 48000;
+  const stripBase64Images = (val) => {
+    if (typeof val !== "string") return val;
+    if (/^data:image\//i.test(val) && val.length > 500) return "";
+    return val.replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]{200,}/g, "[image]");
+  };
+
+  const cloned = {
+    tracNghiem: Array.isArray(detailObj && detailObj.tracNghiem)
+      ? detailObj.tracNghiem.map(item => {
+          const copy = Object.assign({}, item);
+          if (copy.traLoi !== undefined) copy.traLoi = stripBase64Images(String(copy.traLoi));
+          if (copy.dapAnDung !== undefined) copy.dapAnDung = stripBase64Images(String(copy.dapAnDung));
+          if (Array.isArray(copy.chiTietY)) {
+            copy.chiTietY = copy.chiTietY.map(y => Object.assign({}, y));
+          }
+          return copy;
+        })
+      : [],
+    tuLuan: Array.isArray(detailObj && detailObj.tuLuan)
+      ? detailObj.tuLuan.map(item => {
+          const hasImg = !!(item && item.hinhAnh);
+          const copy = Object.assign({}, item);
+          if (typeof copy.hinhAnh === "string" && (copy.hinhAnh.length > 500 || /^data:image\//i.test(copy.hinhAnh))) {
+            copy.hinhAnh = "";
+          }
+          if (hasImg) copy.hasImage = true;
+          if (copy.noiDung !== undefined) copy.noiDung = stripBase64Images(String(copy.noiDung));
+          if (copy.baiLam !== undefined) copy.baiLam = stripBase64Images(String(copy.baiLam));
+          if (copy.dapAn !== undefined) copy.dapAn = stripBase64Images(String(copy.dapAn));
+          return copy;
+        })
+      : []
+  };
+  if (detailObj && detailObj.viPham) cloned.viPham = detailObj.viPham;
+  if (detailObj && detailObj.diemTLN !== undefined) cloned.diemTLN = detailObj.diemTLN;
+
+  let json = JSON.stringify(cloned);
+  if (json.length <= MAX_CELL_CHARS) return json;
+
+  cloned.tuLuan.forEach(item => {
+    if (typeof item.noiDung === "string" && item.noiDung.length > 200) {
+      item.noiDung = item.noiDung.substring(0, 200) + "...";
+    }
+    if (typeof item.dapAn === "string" && item.dapAn.length > 200) {
+      item.dapAn = item.dapAn.substring(0, 200) + "...";
+    }
+  });
+  cloned.tracNghiem.forEach(item => {
+    if (typeof item.dapAnDung === "string" && item.dapAnDung.length > 200) {
+      item.dapAnDung = item.dapAnDung.substring(0, 200) + "...";
+    }
+  });
+  json = JSON.stringify(cloned);
+  if (json.length <= MAX_CELL_CHARS) return json;
+
+  cloned.tuLuan.forEach(item => {
+    delete item.noiDung;
+    delete item.dapAn;
+  });
+  json = JSON.stringify(cloned);
+  if (json.length <= MAX_CELL_CHARS) return json;
+
+  const perEssayBudget = cloned.tuLuan.length > 0
+    ? Math.max(500, Math.floor((MAX_CELL_CHARS - 8000) / cloned.tuLuan.length))
+    : 2000;
+  cloned.tuLuan.forEach(item => {
+    if (typeof item.baiLam === "string" && item.baiLam.length > perEssayBudget) {
+      item.baiLam = item.baiLam.substring(0, perEssayBudget) + "... [đã rút gọn]";
+    }
+  });
+  cloned.tracNghiem.forEach(item => {
+    if (typeof item.traLoi === "string" && item.traLoi.length > 1000) {
+      item.traLoi = item.traLoi.substring(0, 1000) + "...";
+    }
+  });
+  json = JSON.stringify(cloned);
+  if (json.length <= MAX_CELL_CHARS) return json;
+
+  cloned.tuLuan = cloned.tuLuan.map(item => ({
+    id: item.id,
+    diem: item.diem,
+    baiLam: typeof item.baiLam === "string" ? item.baiLam.substring(0, 200) : ""
+  }));
+  json = JSON.stringify(cloned);
+  if (json.length <= MAX_CELL_CHARS) return json;
+
+  return JSON.stringify({
+    tracNghiem: cloned.tracNghiem.map(it => ({
+      qId: it.qId,
+      loai: it.loai,
+      traLoi: typeof it.traLoi === "string" ? it.traLoi.substring(0, 80) : it.traLoi,
+      dung: it.dung,
+      diemDat: it.diemDat,
+      diemToiDa: it.diemToiDa
+    })),
+    tuLuan: [],
+    viPham: cloned.viPham || null,
+    diemTLN: cloned.diemTLN,
+    truncated: true
+  });
+}
+
 function handleSubmitExam(payload) {
   const ss = getSpreadsheet();
   const sheetKetQua = ss.getSheetByName(SHEETS.KETQUA);
@@ -4301,7 +4405,7 @@ function handleSubmitExam(payload) {
           ansText = String(studentEssayAnswers[`cau_${qNum}`]).trim();
         }
 
-        rowTuLuan.push(ansText);
+        rowTuLuan.push(ansText.length > 48000 ? ansText.substring(0, 48000) : ansText);
 
         const qObj = essayQuestions[qNum - 1] || {};
         const essayAnsKey = (qObj.dapAn || qObj.dapAnDung || "");
@@ -4399,7 +4503,7 @@ function handleSubmitExam(payload) {
 
     sheetKetQua.getRange(targetRow, colMap.colSoCau + 1).setValue(soCauDungSaiText);
     sheetKetQua.getRange(targetRow, colMap.colThoiGianNop + 1).setValue(thoiGianNop);
-    sheetKetQua.getRange(targetRow, colMap.colChiTiet + 1).setValue(JSON.stringify(fullDetailObject));
+    sheetKetQua.getRange(targetRow, colMap.colChiTiet + 1).setValue(buildSafeKetQuaDetailJson(fullDetailObject));
   } else {
     // Nếu học sinh nộp lần đầu tiên
     sheetKetQua.appendRow([
@@ -4417,7 +4521,7 @@ function handleSubmitExam(payload) {
       diemTracNghiem, // Tổng điểm tạm thời (bằng điểm TN)
       soCauDungSaiText,
       thoiGianNop,
-      JSON.stringify(fullDetailObject)
+      buildSafeKetQuaDetailJson(fullDetailObject)
     ]);
   }
 
