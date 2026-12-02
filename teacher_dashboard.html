@@ -1042,6 +1042,18 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
               <span id="quickToggleReviewIcon">👁️</span>
               <span id="quickToggleReviewText">Quyền xem lại bài</span>
             </button>
+            <button type="button" id="btnDeleteAllResultsInExam" class="btn-secondary-sm"
+              title="Xóa sạch toàn bộ dữ liệu điểm và bài làm (TN, TL, Câu trả lời ngắn) của học sinh ở đề kiểm tra đang chọn"
+              style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 0.95rem; border-radius: 9px; font-weight: 700; font-size: 0.85rem; background: #fef2f2; border: 1.5px solid #fecaca; color: #dc2626; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(220,38,38,0.1); white-space: nowrap;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M3 6h18" />
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+              <span>Xóa tất cả</span>
+            </button>
           </div>
         </div>
       </div>
@@ -1293,7 +1305,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
           </div>
 
           <div
-            style="display: flex; justify-content: flex-start; align-items: center; flex: 1; min-width: 170px; padding-left: 0.5rem;">
+            style="display: flex; justify-content: flex-start; align-items: center; flex: 1; min-width: 170px; padding-left: 0.5rem; gap: 8px; flex-wrap: wrap;">
             <button type="button" id="btnRefreshSummary" class="btn-secondary-sm"
               title="Tải lại kết quả mới nhất từ Google Sheets"
               style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 0.95rem; border-radius: 9px; font-weight: 700; font-size: 0.85rem; background: #ffffff; border: 1.5px solid #cbd5e1; color: #334155; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05); white-space: nowrap;">
@@ -1304,6 +1316,18 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
                 <path d="M16 21h5v-5" />
               </svg>
               <span>Làm mới danh sách</span>
+            </button>
+            <button type="button" id="btnDeleteAllSummaryInExam" class="btn-secondary-sm"
+              title="Xóa sạch toàn bộ dữ liệu điểm và bài làm (TN, TL, Câu trả lời ngắn) của học sinh ở đề kiểm tra đang chọn"
+              style="display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 0.95rem; border-radius: 9px; font-weight: 700; font-size: 0.85rem; background: #fef2f2; border: 1.5px solid #fecaca; color: #dc2626; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 1px 3px rgba(220,38,38,0.1); white-space: nowrap;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M3 6h18" />
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+              <span>Xóa tất cả</span>
             </button>
           </div>
         </div>
@@ -2030,6 +2054,57 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
             <span>💾 Xác Nhận &amp; Lưu Vào Google Sheets</span>
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CẢNH BÁO XÁC NHẬN XÓA TẤT CẢ BÀI LÀM CỦA ĐỀ KIỂM TRA -->
+  <div class="modal-backdrop" id="modalConfirmDeleteAllExamResults"
+    style="display: none; z-index: 10020; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px); align-items: center; justify-content: center; padding: 1rem;">
+    <div class="modal-dialog"
+      style="max-width: 540px; width: 100%; background: #ffffff; border-radius: 16px; border: 2px solid #fecaca; box-shadow: 0 25px 50px -12px rgba(220, 38, 38, 0.28); overflow: hidden;">
+      <div class="modal-header"
+        style="display: flex; align-items: center; justify-content: space-between; padding: 1.1rem 1.4rem; background: #fef2f2; border-bottom: 1.5px solid #fecaca;">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div
+            style="width: 40px; height: 40px; border-radius: 10px; background: #dc2626; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
+            ⚠️
+          </div>
+          <div>
+            <h3 style="margin: 0; font-size: 1.1rem; font-weight: 800; color: #991b1b;">
+              Cảnh Báo Xóa Toàn Bộ Bài Làm</h3>
+            <p style="margin: 2px 0 0; font-size: 0.78rem; color: #b91c1c;">Thao tác nguy hiểm — Dữ liệu bị xóa sẽ không thể khôi phục</p>
+          </div>
+        </div>
+        <button type="button" id="btnCloseDeleteAllResultsModal"
+          style="width: 32px; height: 32px; border-radius: 8px; border: 1.5px solid #fecaca; background: #ffffff; color: #991b1b; font-size: 1rem; cursor: pointer; font-weight: 800;">✕</button>
+      </div>
+
+      <div class="modal-body" style="padding: 1.25rem 1.4rem; background: #ffffff; color: #334155; font-size: 0.9rem; line-height: 1.55;">
+        <div style="background: #fff1f2; border: 1.5px solid #fecdd3; border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 0.95rem;">
+          <div><strong>Đề kiểm tra:</strong> <span id="deleteAllModalExamTitle" style="color: #991b1b; font-weight: 800;">--</span></div>
+          <div style="margin-top: 4px;"><strong>Phạm vi lớp:</strong> <span id="deleteAllModalClassScope" style="color: #0f172a; font-weight: 700;">Tất cả các lớp</span></div>
+          <div style="margin-top: 4px;"><strong>Số bài làm sẽ xóa:</strong> <span id="deleteAllModalCount" style="color: #dc2626; font-weight: 800;">0 bài thi</span></div>
+        </div>
+
+        <p style="margin: 0 0 0.5rem; font-weight: 700; color: #0f172a;">Khi nhấn "Đồng ý xóa sạch", hệ thống sẽ xóa vĩnh viễn:</p>
+        <ul style="margin: 0; padding-left: 1.25rem; color: #475569; font-size: 0.86rem;">
+          <li>Toàn bộ điểm <strong>Trắc nghiệm (TN)</strong>, <strong>Câu trả lời ngắn (TL Ngắn)</strong>, <strong>Tự luận (TL)</strong> và <strong>Tổng điểm</strong> ở đề kiểm tra này.</li>
+          <li>Toàn bộ chi tiết bài làm của học sinh trên cả Google Sheets GV &amp; Trung tâm (<code>DATA_KETQUA</code> &amp; <code>DATA_TULUAN</code>).</li>
+          <li>Học sinh thuộc phạm vi trên sẽ trở về trạng thái <strong>"Chưa làm bài"</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="modal-footer"
+        style="padding: 0.95rem 1.4rem; background: #f8fafc; border-top: 1.5px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" id="btnCancelConfirmDeleteAllResults"
+          style="padding: 0.55rem 1.2rem; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #ffffff; color: #334155; cursor: pointer; font-weight: 700;">
+          Hủy bỏ
+        </button>
+        <button type="button" id="btnSubmitConfirmDeleteAllResults"
+          style="padding: 0.55rem 1.35rem; background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); color: #ffffff; border: none; border-radius: 8px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);">
+          <span>🗑️ Đồng ý xóa sạch</span>
+        </button>
       </div>
     </div>
   </div>
@@ -3527,7 +3602,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
   </div>
 
   <!-- Dữ liệu mã nguồn Teacher_Code.gs chuẩn 5 Sheet hỗ trợ sao chép 1 chạm -->
-  <script src="js/gas_code_content.js?v=5.4"></script>
+  <script src="js/gas_code_content.js?v=5.5"></script>
   <!-- Background Music (Love Story, Sealed With a Kiss & Woman in Love 30%) -->
   <script src="js/bg_music.js?v=2.6"></script>
   <!-- Script đồng bộ thanh Bottom Navigation Tabs mượt mà trên mobile -->
@@ -3869,7 +3944,7 @@ b) Mặt trời mọc ở hướng Tây (Sai)"></textarea>
     </div>
   </div>
 
-  <script src="js/teacher.js?v=15.1"></script>
+  <script src="js/teacher.js?v=15.2"></script>
 </body>
 
 </html>

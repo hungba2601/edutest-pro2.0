@@ -8840,6 +8840,258 @@ async function sendDeleteStudentResultRequest(basePayload, subGv) {
   return deleteSucceeded;
 }
 
+// ============================================================================
+// XÓA TẤT CẢ BÀI LÀM & ĐIỂM CỦA 1 ĐỀ KIỂM TRA (TAB KẾT QUẢ & TAB TỔNG HỢP ĐIỂM)
+// ============================================================================
+let isDeleteAllFeatureInited = false;
+let pendingDeleteAllContext = null;
+
+function initDeleteAllResultsFeature() {
+  const modal = document.getElementById("modalConfirmDeleteAllExamResults");
+  const btnTabResults = document.getElementById("btnDeleteAllResultsInExam");
+  const btnTabSummary = document.getElementById("btnDeleteAllSummaryInExam");
+
+  const openDeleteAllWarningModal = (sourceTab) => {
+    if (isBGHAccount()) {
+      alert("Tài khoản Ban Giám Hiệu chỉ có quyền xem thống kê, không được phép xóa kết quả thi!");
+      return;
+    }
+
+    const selectExamEl = document.getElementById(sourceTab === "summary" ? "selectFilterExamSummary" : "selectFilterExam");
+    const selectClassEl = document.getElementById(sourceTab === "summary" ? "selectFilterClassSummary" : "selectFilterResultClass");
+    const selectedMaDe = (selectExamEl?.value || "ALL").trim();
+    const selectedClass = (selectClassEl?.value || "ALL").trim();
+
+    if (!selectedMaDe || selectedMaDe === "ALL") {
+      showToast(
+        "Chưa chọn đề kiểm tra",
+        "Vui lòng chọn một Đề kiểm tra cụ thể ở ô 'Bài kiểm tra' trước khi bấm Xóa tất cả (để tránh xóa nhầm đề khác)!",
+        "warning",
+        4500
+      );
+      if (selectExamEl) selectExamEl.focus();
+      return;
+    }
+
+    const examObj = (currentExamsList || []).find(e => String(e.maDe || "").trim().toUpperCase() === selectedMaDe.toUpperCase());
+    const examTitle = examObj?.tenKyThi || selectedMaDe;
+
+    const rawList = sourceTab === "summary"
+      ? (Array.isArray(summaryRawResultsList) && summaryRawResultsList.length > 0 ? summaryRawResultsList : currentRawResultsList)
+      : (Array.isArray(currentRawResultsList) && currentRawResultsList.length > 0 ? currentRawResultsList : summaryRawResultsList);
+
+    const targetMaDeUpper = selectedMaDe.toUpperCase();
+    const targetClassUpper = (selectedClass && selectedClass !== "ALL") ? normalizeClassName(selectedClass).toUpperCase() : "";
+
+    const matchedSubs = (rawList || []).filter(r => {
+      if (!r) return false;
+      const rMaDe = String(r.maDe || "").trim().toUpperCase();
+      if (rMaDe !== targetMaDeUpper) return false;
+      if (targetClassUpper) {
+        return normalizeClassName(r.lop).toUpperCase() === targetClassUpper;
+      }
+      return true;
+    });
+
+    if (matchedSubs.length === 0) {
+      showToast(
+        "Chưa có bài làm",
+        `Đề kiểm tra "${examTitle}"${targetClassUpper ? ` (Lớp ${selectedClass})` : ""} hiện chưa có bài làm nào để xóa.`,
+        "info",
+        3500
+      );
+      return;
+    }
+
+    pendingDeleteAllContext = {
+      sourceTab,
+      maDe: selectedMaDe,
+      examTitle,
+      selectedClass,
+      targetClassUpper,
+      matchedSubs
+    };
+
+    const titleEl = document.getElementById("deleteAllModalExamTitle");
+    const scopeEl = document.getElementById("deleteAllModalClassScope");
+    const countEl = document.getElementById("deleteAllModalCount");
+    if (titleEl) titleEl.textContent = `${examTitle} [${selectedMaDe}]`;
+    if (scopeEl) scopeEl.textContent = targetClassUpper ? `Lớp ${selectedClass}` : "Tất cả các lớp đã thi đề này";
+    if (countEl) countEl.textContent = `${matchedSubs.length} bài làm (bao gồm TN, TL Ngắn, Tự luận)`;
+
+    if (modal) modal.style.display = "flex";
+  };
+
+  if (btnTabResults && !btnTabResults.dataset.boundDeleteAll) {
+    btnTabResults.dataset.boundDeleteAll = "1";
+    btnTabResults.addEventListener("click", () => openDeleteAllWarningModal("results"));
+  }
+  if (btnTabSummary && !btnTabSummary.dataset.boundDeleteAll) {
+    btnTabSummary.dataset.boundDeleteAll = "1";
+    btnTabSummary.addEventListener("click", () => openDeleteAllWarningModal("summary"));
+  }
+
+  if (isDeleteAllFeatureInited) return;
+  isDeleteAllFeatureInited = true;
+
+  const btnClose = document.getElementById("btnCloseDeleteAllResultsModal");
+  const btnCancel = document.getElementById("btnCancelConfirmDeleteAllResults");
+  const btnConfirm = document.getElementById("btnSubmitConfirmDeleteAllResults");
+
+  const closeDeleteAllModal = () => {
+    if (modal) modal.style.display = "none";
+    pendingDeleteAllContext = null;
+  };
+
+  if (btnClose) btnClose.addEventListener("click", closeDeleteAllModal);
+  if (btnCancel) btnCancel.addEventListener("click", closeDeleteAllModal);
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeDeleteAllModal();
+    });
+  }
+
+  if (btnConfirm) {
+    btnConfirm.addEventListener("click", async () => {
+      if (!pendingDeleteAllContext) return;
+      const ctx = pendingDeleteAllContext;
+      const origHtml = btnConfirm.innerHTML;
+      btnConfirm.disabled = true;
+      btnConfirm.innerHTML = `
+        <svg class="spin-animation" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+        <span>Đang xóa sạch dữ liệu...</span>
+      `;
+
+      const targetMaDeUpper = ctx.maDe.toUpperCase();
+      const targetClassUpper = ctx.targetClassUpper;
+      const keepNonDeleted = (arr) => (arr || []).filter(r => {
+        if (!r) return false;
+        const rMaDe = String(r.maDe || "").trim().toUpperCase();
+        if (rMaDe !== targetMaDeUpper) return true;
+        if (targetClassUpper && normalizeClassName(r.lop).toUpperCase() !== targetClassUpper) return true;
+        return false;
+      });
+
+      try {
+        // 1. Gửi lệnh xóa hàng loạt lên Google Sheets
+        const targetGvUser = (isAdminRole() && adminActiveUsernameGV && adminActiveUsernameGV !== "ALL")
+          ? String(adminActiveUsernameGV).trim()
+          : (isAdminRole() ? "all" : String(currentTeacher?.username || "").trim());
+
+        const targetUrl = (isAdminRole() && adminActiveApiUrl)
+          ? adminActiveApiUrl
+          : (getTeacherPersonalServerUrl() || API_URL || DEFAULT_GAS_API_URL);
+
+        const bulkPayload = {
+          action: "deleteExamResultsBulk",
+          maDe: ctx.maDe,
+          lop: targetClassUpper ? ctx.selectedClass : "ALL",
+          usernameGV: targetGvUser,
+          requesterRole: isAdminRole() ? "admin" : "teacher",
+          isBGH: false
+        };
+
+        let bulkResult = null;
+        const tryBulkRequest = async (url, payloadObj) => {
+          try {
+            const resp = await fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(payloadObj)
+            });
+            const text = await resp.text();
+            if (text && !text.trim().startsWith("<")) {
+              return JSON.parse(text);
+            }
+          } catch (eP) {}
+          try {
+            const qp = new URLSearchParams({
+              action: "deleteExamResultsBulk",
+              maDe: payloadObj.maDe,
+              lop: payloadObj.lop,
+              usernameGV: payloadObj.usernameGV,
+              requesterRole: payloadObj.requesterRole,
+              _t: Date.now()
+            });
+            const getResp = await fetch(`${url}${url.includes("?") ? "&" : "?"}${qp.toString()}`);
+            const getText = await getResp.text();
+            if (getText && !getText.trim().startsWith("<")) {
+              return JSON.parse(getText);
+            }
+          } catch (eG) {}
+          return null;
+        };
+
+        bulkResult = await tryBulkRequest(targetUrl, bulkPayload);
+
+        // Nếu Web App trên Sheet GV chưa nâng cấp action deleteExamResultsBulk -> fallback xóa từng bài làm đã khớp
+        if (!bulkResult || (!bulkResult.success && String(bulkResult.message || "").toLowerCase().includes("không hợp lệ"))) {
+          for (const sub of ctx.matchedSubs) {
+            await sendDeleteStudentResultRequest({
+              usernameHS: sub.usernameHS || "",
+              hoTen: sub.hoTen || "",
+              lop: sub.lop || "",
+              maDe: sub.maDe || ctx.maDe,
+              thoiGianNop: sub.thoiGianNop || "",
+              deleteAllForStudent: true
+            }, sub.usernameGV || sub.tkGiaoVien || "");
+          }
+        }
+
+        if (targetUrl !== DEFAULT_GAS_API_URL) {
+          tryBulkRequest(DEFAULT_GAS_API_URL, {
+            ...bulkPayload,
+            usernameGV: isAdminRole() ? "all" : bulkPayload.usernameGV
+          }).catch(() => {});
+        }
+
+        // 2. Xóa sạch ngay khỏi bộ nhớ ở cả Tab Kết quả & Tab Tổng hợp điểm
+        currentRawResultsList = keepNonDeleted(currentRawResultsList);
+        currentResultsList = currentRawResultsList;
+        summaryRawResultsList = keepNonDeleted(summaryRawResultsList);
+
+        [currentDisplayedResultsList, summaryCurrentDisplayedList, lastFullResultsData].forEach(arr => {
+          if (!Array.isArray(arr)) return;
+          arr.forEach(d => {
+            if (!d) return;
+            const dMaDe = String(d.maDe || "").trim().toUpperCase();
+            if (dMaDe !== targetMaDeUpper && d.maDe !== "--") return;
+            if (targetClassUpper && normalizeClassName(d.lop).toUpperCase() !== targetClassUpper) return;
+            d.isSubmitted = false;
+            d.diemTong = "";
+            d.diemTN = "";
+            d.diemTLN = null;
+            d.diemTL = null;
+            d.tongDiem = "";
+            d.soCauDungSai = "";
+            d.thoiGianNop = "";
+            d.subRecord = null;
+            d.chiTietTraLoi = "[]";
+            d.baiLamTuLuan = [];
+          });
+        });
+
+        try { applyResultsFiltersAndRender(); } catch (eR1) {}
+        try { applySummaryFiltersAndRender(); } catch (eR2) {}
+
+        closeDeleteAllModal();
+        showToast(
+          "Đã xóa sạch bài làm!",
+          `Đã xóa toàn bộ bài làm (${ctx.matchedSubs.length} bài) của đề "${ctx.examTitle}"${targetClassUpper ? ` - Lớp ${ctx.selectedClass}` : ""} khỏi Google Sheets!`,
+          "success",
+          4500
+        );
+      } catch (err) {
+        console.error("Lỗi xóa tất cả bài làm:", err);
+        showToast("Lỗi xóa dữ liệu", "Không thể hoàn tất xóa tất cả bài làm: " + err.message, "error", 4500);
+      } finally {
+        btnConfirm.disabled = false;
+        btnConfirm.innerHTML = origHtml;
+      }
+    });
+  }
+}
+
 // Tìm kiếm nhanh học sinh
 const searchStudentInputElem = document.getElementById("searchStudentInput");
 const btnClearSearchStudentElem = document.getElementById("btnClearSearchStudent");
@@ -10493,6 +10745,8 @@ function setupSummaryTabEvents() {
       }
     });
   }
+
+  initDeleteAllResultsFeature();
 
   const btnAll = document.getElementById("btnSummaryFilterAll");
   const btnSub = document.getElementById("btnSummaryFilterSubmitted");
@@ -15993,9 +16247,15 @@ function initTeacherDashboard() {
         const bghBannerSummary = document.getElementById("bghReadOnlyBannerSummary");
         if (bghBannerSummary) bghBannerSummary.style.display = "flex";
 
-        // BGH chỉ xem, không được upload sửa điểm tự luận
+        // BGH chỉ xem, không được upload sửa điểm hoặc xóa bài làm
         const btnUploadSummary = document.getElementById("btnSummaryUploadScores");
         if (btnUploadSummary) btnUploadSummary.style.display = "none";
+        const btnUploadSA = document.getElementById("btnSummaryUploadShortAnswerScores");
+        if (btnUploadSA) btnUploadSA.style.display = "none";
+        const btnDelAllRes = document.getElementById("btnDeleteAllResultsInExam");
+        if (btnDelAllRes) btnDelAllRes.style.display = "none";
+        const btnDelAllSum = document.getElementById("btnDeleteAllSummaryInExam");
+        if (btnDelAllSum) btnDelAllSum.style.display = "none";
       } else {
         // TÀI KHOẢN GIÁO VIÊN CÓ QUYỀN ADMIN (CỘT D LÀ 'admin'):
         // HIỆN ĐẦY ĐỦ CÁC TAB: Tạo Đề, Xem Kết Quả, Tổng Hợp Điểm, Quản Lý Học Sinh, VÀ Quản Lý Giáo Viên
@@ -16102,6 +16362,9 @@ function initTeacherDashboard() {
 
     // Khởi tạo trình biên soạn câu hỏi tự luận & xuất Excel
     try { initEssayQuestionsUI(); } catch (e) { console.warn("Essay questions UI warning:", e); }
+
+    // Khởi tạo nút Xóa tất cả bài làm cho Tab Kết quả & Tab Tổng hợp điểm
+    try { initDeleteAllResultsFeature(); } catch (e) { console.warn("Delete all results init warning:", e); }
 
     // Tự động kiểm tra và đồng bộ URL riêng từ Hub Server của Admin cho Giáo viên nếu có
     try { syncTeacherServerUrlFromHub(); } catch (e) { console.warn("Sync URL from Hub warning:", e); }

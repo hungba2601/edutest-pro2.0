@@ -933,6 +933,8 @@ function doGet(e) {
           return handleUpdateTeacherPassword(payload);
         case "deleteStudentResult":
           return handleDeleteStudentResult(payload);
+        case "deleteExamResultsBulk":
+          return handleDeleteExamResultsBulk(payload);
         case "deleteStudent":
         case "deleteStudentFromHub":
           return handleDeleteStudent(payload);
@@ -1127,6 +1129,9 @@ function doPost(e) {
 
       case "deleteStudentResult":
         return handleDeleteStudentResult(payload);
+
+      case "deleteExamResultsBulk":
+        return handleDeleteExamResultsBulk(payload);
 
       case "deleteStudent":
       case "deleteStudentFromHub":
@@ -4777,6 +4782,103 @@ function handleDeleteStudentResult(payload) {
     return createJsonResponse({
       success: false,
       message: "Lỗi xóa kết quả bài thi: " + err.toString()
+    });
+  }
+}
+
+/**
+ * Xóa sạch toàn bộ kết quả & bài làm (TN, TL, TL Ngắn) của tất cả học sinh thuộc 1 đề kiểm tra cụ thể
+ * Payload: { maDe, lop, usernameGV, requesterRole, isBGH }
+ */
+function handleDeleteExamResultsBulk(payload) {
+  try {
+    const requesterRole = String(payload.requesterRole || payload.quyen || "").trim().toLowerCase();
+    if (requesterRole.includes("bgh") || payload.isBGH === true) {
+      return createJsonResponse({
+        success: false,
+        message: "Tài khoản Ban Giám Hiệu chỉ có quyền xem dữ liệu, không được phép xóa kết quả thi!"
+      });
+    }
+
+    const maDe = String(payload.maDe || "").trim();
+    const targetClassRaw = String(payload.lop || "").trim();
+    const targetClassUpper = (targetClassRaw && targetClassRaw.toUpperCase() !== "ALL")
+      ? formatClassValue(targetClassRaw).toUpperCase()
+      : "";
+    const usernameGV = String(payload.usernameGV || "").trim().toLowerCase();
+    const isAllGV = (!usernameGV || usernameGV === "all" || requesterRole === "admin");
+
+    if (!maDe || maDe.toUpperCase() === "ALL") {
+      return createJsonResponse({
+        success: false,
+        message: "Vui lòng chỉ định rõ một Mã đề kiểm tra để xóa toàn bộ bài làm!"
+      });
+    }
+
+    const ss = getSpreadsheet();
+    const targetMaDeUpper = maDe.toUpperCase();
+    const cleanGv = s => String(s || "").trim().toLowerCase().replace(/^0+/, "");
+    let deletedKetQuaCount = 0;
+    let deletedTuLuanCount = 0;
+
+    // 1. Xóa toàn bộ dòng khớp trong DATA_KETQUA (từ dưới lên trên để tránh lệch chỉ số hàng)
+    const sheetKetQua = ss.getSheetByName(SHEETS.KETQUA);
+    if (sheetKetQua) {
+      ensureKetQuaSheetColumns(sheetKetQua);
+      const colMap = getKetQuaColMap(sheetKetQua);
+      const dataKetQua = sheetKetQua.getDataRange().getValues();
+      for (let i = dataKetQua.length - 1; i >= 1; i--) {
+        const row = dataKetQua[i];
+        const rowMaDe = String(row[colMap.colMaDe] || "").trim().toUpperCase();
+        if (rowMaDe !== targetMaDeUpper) continue;
+
+        if (!isAllGV) {
+          const rowGV = String(row[colMap.colGV] || "").trim().toLowerCase();
+          if (rowGV && rowGV !== usernameGV && cleanGv(rowGV) !== cleanGv(usernameGV)) continue;
+        }
+
+        if (targetClassUpper) {
+          const rowLopUpper = formatClassValue(row[colMap.colLop] || "").trim().toUpperCase();
+          if (rowLopUpper !== targetClassUpper) continue;
+        }
+
+        sheetKetQua.deleteRow(i + 1);
+        deletedKetQuaCount++;
+      }
+    }
+
+    // 2. Xóa toàn bộ dòng khớp trong DATA_TULUAN
+    const sheetTuLuan = ss.getSheetByName(SHEETS.TULUAN);
+    if (sheetTuLuan) {
+      const dataTuLuan = sheetTuLuan.getDataRange().getValues();
+      for (let i = dataTuLuan.length - 1; i >= 1; i--) {
+        const row = dataTuLuan[i];
+        const rowMaDe = String(row[7] || "").trim().toUpperCase();
+        if (rowMaDe !== targetMaDeUpper) continue;
+
+        if (targetClassUpper) {
+          const rowLopUpper = formatClassValue(row[1] || "").trim().toUpperCase();
+          if (rowLopUpper !== targetClassUpper) continue;
+        }
+
+        sheetTuLuan.deleteRow(i + 1);
+        deletedTuLuanCount++;
+      }
+    }
+
+    SpreadsheetApp.flush();
+
+    return createJsonResponse({
+      success: true,
+      maDe: maDe,
+      deletedKetQuaCount: deletedKetQuaCount,
+      deletedTuLuanCount: deletedTuLuanCount,
+      message: `Đã xóa sạch ${deletedKetQuaCount} bài làm khỏi Google Sheets thành công!`
+    });
+  } catch (err) {
+    return createJsonResponse({
+      success: false,
+      message: "Lỗi xóa hàng loạt kết quả: " + err.toString()
     });
   }
 }
