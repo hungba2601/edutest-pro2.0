@@ -78,8 +78,7 @@ const SHEETS = {
   DETHI: "DATA_DETHI",
   KETQUA: "DATA_KETQUA",
   TULUAN: "DATA_TULUAN",
-  HUB_SERVERS: "HUB_SERVERS",   // Danh bạ Máy chủ các Giáo viên (Trạm Trung Tâm)
-  HUB_STUDENTS: "HUB_STUDENTS"  // Danh bạ Học sinh định tuyến tự động (Trạm Trung Tâm)
+  HUB_SERVERS: "HUB_SERVERS"    // Danh bạ Máy chủ các Giáo viên (Trạm Trung Tâm)
 };
 
 /**
@@ -264,16 +263,7 @@ function initDatabase() {
     formatHeaderRow(sheetHubServers, "#4f46e5"); // Màu tím chàm công nghệ
   }
 
-  // 7. Cấu trúc Sheet HUB_STUDENTS (Bảng định tuyến tự động Học sinh -> Server GV)
-  let sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS);
-  if (!sheetHubStudents) {
-    sheetHubStudents = ss.insertSheet(SHEETS.HUB_STUDENTS);
-    const headers = ["Mã HS", "Họ tên HS", "Lớp", "Trường", "Mã GV", "URL Web App (Server)", "Ngày cập nhật"];
-    sheetHubStudents.appendRow(headers);
-    formatHeaderRow(sheetHubStudents, "#d97706"); // Màu cam hổ phách nổi bật
-  }
-
-  Logger.log("✅ Khởi tạo cơ sở dữ liệu thành công với đầy đủ 7 Sheets (kèm Trạm Trung Tâm HUB)!");
+  Logger.log("✅ Khởi tạo cơ sở dữ liệu thành công với đầy đủ 6 Sheets (kèm Trạm Trung Tâm HUB_SERVERS)!");
 }
 
 /**
@@ -967,8 +957,6 @@ function doGet(e) {
           return handleSyncTeacherAndStudentsToHub(payload);
         case "getTeacherHubDirectory":
           return handleGetTeacherHubDirectory(payload);
-        case "lookupStudentHub":
-          return handleLookupStudentHub(payload);
         case "getSheetDataByUrl":
           return handleGetSheetDataByUrl(payload);
         case "getAdminTeachers":
@@ -1041,9 +1029,6 @@ function doPost(e) {
 
       case "getTeacherHubDirectory":
         return handleGetTeacherHubDirectory(payload);
-
-      case "lookupStudentHub":
-        return handleLookupStudentHub(payload);
 
       case "getSheetDataByUrl":
         return handleGetSheetDataByUrl(payload);
@@ -1348,39 +1333,11 @@ function handleLogin(payload) {
       }
     }
 
-    // 3. NẾU KHÔNG CÓ TRÊN SHEET HIỆN TẠI -> TỰ ĐỘNG TRA CỨU TRẠM TRUNG TÂM (HUB_STUDENTS)
-    try {
-      const sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS || "HUB_STUDENTS");
-      if (sheetHubStudents) {
-        const hubHSData = sheetHubStudents.getDataRange().getValues();
-        for (let j = 1; j < hubHSData.length; j++) {
-          const hsHubUser = String(hubHSData[j][0] || "").trim().replace(/\u00A0/g, "");
-          if (hsHubUser.toLowerCase() === username.toLowerCase()) {
-            const redirectServer = String(hubHSData[j][5] || "").trim();
-            const gvCode = String(hubHSData[j][4] || "");
-            const hsName = String(hubHSData[j][1] || "");
-            if (redirectServer) {
-              return createJsonResponse({
-                success: true,
-                isRedirect: true,
-                redirectServerUrl: redirectServer,
-                teacherCode: gvCode,
-                hoTen: hsName,
-                message: "Đang tự động chuyển tiếp tới máy chủ lớp học của Thầy/Cô..."
-              });
-            }
-          }
-        }
-      }
-    } catch (eHubLookup) {
-      Logger.log("Lỗi tra cứu HUB_STUDENTS: " + eHubLookup);
-    }
-
     return createJsonResponse({
       success: false,
       message: userFound 
         ? "Mật khẩu không chính xác!" 
-        : `Tài khoản Học sinh "${username}" không tồn tại trên hệ thống hoặc chưa được đồng bộ lên Trạm Trung Tâm!`
+        : `Tài khoản Học sinh "${username}" không tồn tại trên hệ thống! Vui lòng kiểm tra lại đúng Môn học và Thầy/Cô phụ trách.`
     });
   }
 }
@@ -1552,117 +1509,10 @@ function handleSyncTeacherAndStudentsToHub(payload) {
     }
 
     // ========================================================================
-    // 2. DÒ VÀ CẬP NHẬT HUB_STUDENTS (UPSERT THÔNG MINH, KHÔNG TẠO TRÙNG HỌC SINH)
+    // 2. ĐỒNG BỘ LỚP GIẢNG DẠY SANG SHEET DATA_GIAOVIEN TRUNG TÂM (CỘT E)
+    // (Đã gỡ bỏ sheet HUB_STUDENTS để giảm tải dữ liệu cho Sheet trung tâm)
     // ========================================================================
-    let sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS);
-    if (!sheetHubStudents) {
-      sheetHubStudents = ss.insertSheet(SHEETS.HUB_STUDENTS);
-      sheetHubStudents.appendRow(["Mã HS", "Họ tên HS", "Lớp", "Trường", "Mã GV", "URL Web App (Server)", "Ngày cập nhật"]);
-      formatHeaderRow(sheetHubStudents, "#d97706");
-    }
-
-    // Đọc toàn bộ danh sách hiện tại trên HUB_STUDENTS vào bộ nhớ (xử lý siêu tốc)
-    let studentRows = sheetHubStudents.getDataRange().getValues();
-    if (studentRows.length === 0 || !studentRows[0][0]) {
-      sheetHubStudents.appendRow(["Mã HS", "Họ tên HS", "Lớp", "Trường", "Mã GV", "URL Web App (Server)", "Ngày cập nhật"]);
-      studentRows = sheetHubStudents.getDataRange().getValues();
-    }
-
-    // Tự động dọn dẹp các dòng rác bị lệch cột cũ của Giáo viên này (Mã HS chỉ là số thứ tự 1, 2, 3...)
-    const initialRowsCount = studentRows.length;
-    let hadRemovedRows = false;
-    const cleanedRows = [studentRows[0]];
-    for (let i = 1; i < studentRows.length; i++) {
-      const rowUser = String(studentRows[i][0] || "").trim();
-      const rowGV = String(studentRows[i][4] || "").trim();
-      // Nếu là dòng rác bị lệch cột của GV này (Mã HS chỉ là số thứ tự và Mã GV trùng) -> tự động loại bỏ
-      if (isSameTeacherAccount(rowGV, usernameGV) && /^\d{1,3}$/.test(rowUser)) {
-        hadRemovedRows = true;
-        continue;
-      }
-      cleanedRows.push(studentRows[i]);
-    }
-    studentRows = cleanedRows;
-
-    // Tự động dọn dẹp các học sinh của GV này trên HUB_STUDENTS nếu đã bị xóa trên Sheet cá nhân của GV
-    if (students.length > 0) {
-      const incomingMap = {};
-      students.forEach(st => {
-        const u = String(st.username || "").trim().toUpperCase();
-        if (u) incomingMap[u] = true;
-      });
-
-      const prunedRows = [studentRows[0]];
-      for (let i = 1; i < studentRows.length; i++) {
-        const rowUser = String(studentRows[i][0] || "").trim().toUpperCase();
-        const rowGV = String(studentRows[i][4] || "").trim();
-        // Nếu thuộc giáo viên này mà không còn trong danh sách gửi lên (đã bị xóa trên Sheet GV) -> loại bỏ khỏi Hub
-        if (isSameTeacherAccount(rowGV, usernameGV) && !incomingMap[rowUser]) {
-          hadRemovedRows = true;
-          continue;
-        }
-        prunedRows.push(studentRows[i]);
-      }
-      studentRows = prunedRows;
-    }
-
-    // Xây dựng bảng tra cứu nhanh theo Mã HS (Mã HS in hoa)
-    const studentMap = {}; // key: cleanedUsername -> rowIndex trong studentRows
-    for (let i = 1; i < studentRows.length; i++) {
-      const u = String(studentRows[i][0] || "").trim().toUpperCase();
-      if (u) {
-        studentMap[u] = i;
-      }
-    }
-
-    let updatedCount = 0;
-    let addedCount = 0;
-
-    // Dò từng học sinh trong danh sách đồng bộ
-    students.forEach(st => {
-      const rawUser = String(st.username || "").trim();
-      if (!rawUser) return;
-      const userKey = rawUser.toUpperCase();
-
-      const lopFormatted = formatClassValue(st.lop || "").trim();
-      const lopToSave = lopFormatted.includes("/") ? "'" + lopFormatted : lopFormatted;
-      const hoTen = String(st.hoTen || "").trim();
-      const truongHS = String(st.truong || truong || "").trim();
-
-      if (studentMap[userKey] !== undefined) {
-        // HỌC SINH ĐÃ TỒN TẠI TRÊN HUB_STUDENTS:
-        // Chỉ dò và cập nhật những thông tin thay đổi (URL server mới, Lớp, Họ tên, Trường, Ngày cập nhật)
-        const rIdx = studentMap[userKey];
-        if (hoTen) studentRows[rIdx][1] = hoTen;
-        if (lopToSave) studentRows[rIdx][2] = lopToSave;
-        if (truongHS) studentRows[rIdx][3] = truongHS;
-        studentRows[rIdx][4] = usernameGV;
-        studentRows[rIdx][5] = serverUrl; // Cập nhật URL Web App mới nhất của Thầy/Cô
-        studentRows[rIdx][6] = nowStr;
-        updatedCount++;
-      } else {
-        // HỌC SINH MỚI CHƯA CÓ TRÊN HUB_STUDENTS:
-        // Thêm vào danh sách tạo mới
-        const newRow = [rawUser, hoTen, lopToSave, truongHS, usernameGV, serverUrl, nowStr];
-        studentRows.push(newRow);
-        studentMap[userKey] = studentRows.length - 1;
-        addedCount++;
-      }
-    });
-
-    // Ghi toàn bộ dữ liệu trở lại Google Sheets trong duy nhất 1 lần gọi lệnh (siêu tốc, < 0.5s, không lo timeout)
-    if (studentRows.length > 1) {
-      if (hadRemovedRows || initialRowsCount > studentRows.length) {
-        // Nếu có dòng rác hoặc học sinh bị xóa, dọn sạch dữ liệu cũ trước khi ghi lại danh sách chuẩn
-        sheetHubStudents.clearContents();
-      }
-      sheetHubStudents.getRange(1, 1, studentRows.length, 7).setValues(studentRows);
-      formatHeaderRow(sheetHubStudents, "#d97706");
-    }
-
-    // ========================================================================
-    // 3. ĐỒNG BỘ LỚP GIẢNG DẠY SANG SHEET DATA_GIAOVIEN TRUNG TÂM (CỘT E)
-    // ========================================================================
+    let syncedClassesStr = String(payload.lopGiangDay || payload.classes || "").trim();
     try {
       const sheetGV = ss.getSheetByName(SHEETS.GIAOVIEN || "DATA_GIAOVIEN");
       if (sheetGV) {
@@ -1671,7 +1521,7 @@ function handleSyncTeacherAndStudentsToHub(payload) {
         const gvRows = sheetGV.getDataRange().getValues();
 
         // Xác định chuỗi lớp giảng dạy (ưu tiên payload.lopGiangDay, nếu không có thì lấy unique từ học sinh)
-        let classesStr = String(payload.lopGiangDay || payload.classes || "").trim();
+        let classesStr = syncedClassesStr;
         if (!classesStr && students.length > 0) {
           const uniqueClasses = [];
           students.forEach(st => {
@@ -1680,6 +1530,7 @@ function handleSyncTeacherAndStudentsToHub(payload) {
           });
           classesStr = uniqueClasses.join(", ");
         }
+        syncedClassesStr = classesStr;
 
         let gvFound = false;
         for (let r = 1; r < gvRows.length; r++) {
@@ -1717,11 +1568,9 @@ function handleSyncTeacherAndStudentsToHub(payload) {
 
     return createJsonResponse({
       success: true,
-      message: `Đồng bộ thành công máy chủ của Thầy/Cô! Đã đồng bộ ${students.length} học sinh (Cập nhật: ${updatedCount} em, Thêm mới: ${addedCount} em).`,
-      totalStudents: students.length,
-      updatedCount: updatedCount,
-      addedCount: addedCount,
+      message: `Đã đồng bộ máy chủ kết nối (HUB_SERVERS) và danh sách lớp giảng dạy${syncedClassesStr ? " (" + syncedClassesStr + ")" : ""} của Thầy/Cô thành công!`,
       serverUrl: serverUrl,
+      lopGiangDay: syncedClassesStr,
       updatedAt: nowStr
     });
 
@@ -2014,44 +1863,6 @@ function handleGetSheetDataByUrl(payload) {
       success: false,
       message: "Lỗi đọc Google Sheet: " + err.toString()
     });
-  }
-}
-
-/**
- * TRA CỨU HỌC SINH TRÊN TRẠM TRUNG TÂM
- */
-function handleLookupStudentHub(payload) {
-  try {
-    const ss = getSpreadsheet();
-    const sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS);
-    const username = String(payload.username || "").trim().toLowerCase();
-
-    if (!sheetHubStudents || !username) {
-      return createJsonResponse({ success: false, message: "Không tìm thấy thông tin" });
-    }
-
-    const data = sheetHubStudents.getDataRange().getValues();
-    for (let i = 1; i < data.length; i++) {
-      const hsCode = String(data[i][0] || "").trim().toLowerCase();
-      if (hsCode === username) {
-        return createJsonResponse({
-          success: true,
-          found: true,
-          data: {
-            username: String(data[i][0]),
-            hoTen: String(data[i][1]),
-            lop: String(data[i][2]),
-            truong: String(data[i][3]),
-            maGV: String(data[i][4]),
-            serverUrl: String(data[i][5])
-          }
-        });
-      }
-    }
-
-    return createJsonResponse({ success: false, found: false, message: "Học sinh chưa có trong danh bạ trung tâm" });
-  } catch (err) {
-    return createJsonResponse({ success: false, message: err.toString() });
   }
 }
 
@@ -4988,27 +4799,24 @@ function handleDeleteExamResultsBulk(payload) {
 }
 
 /**
- * Xóa một học sinh khỏi Sheet DATA_HOCSINH và Sheet HUB_STUDENTS (Trạm Trung Tâm)
+ * Xóa một học sinh khỏi Sheet DATA_HOCSINH
  * Payload: { action: "deleteStudent", usernameHS, usernameGV }
  */
 function handleDeleteStudent(payload) {
   try {
     const ss = getSpreadsheet();
     const sheetHS = ss.getSheetByName(SHEETS.HOCSINH);
-    const sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS || "HUB_STUDENTS");
 
     const usernameHS = String(payload.usernameHS || "").trim();
-    const usernameGV = String(payload.usernameGV || "").trim();
 
     if (!usernameHS) {
       return createJsonResponse({ success: false, message: "Thiếu mã tài khoản học sinh cần xóa!" });
     }
 
     let deletedInHS = false;
-    let deletedInHub = false;
     let deletedName = "";
 
-    // 1. Xóa khỏi Sheet DATA_HOCSINH (nếu có trên Sheet này)
+    // Xóa khỏi Sheet DATA_HOCSINH
     if (sheetHS) {
       const dataHS = sheetHS.getDataRange().getValues();
       for (let i = dataHS.length - 1; i >= 1; i--) {
@@ -5023,40 +4831,17 @@ function handleDeleteStudent(payload) {
       }
     }
 
-    // 2. Xóa khỏi Sheet HUB_STUDENTS (Trạm Trung Tâm)
-    if (sheetHubStudents) {
-      const hubData = sheetHubStudents.getDataRange().getValues();
-      for (let i = hubData.length - 1; i >= 1; i--) {
-        const row = hubData[i];
-        const rowHS = String(row[0] || "").trim().toUpperCase();
-        const rowGV = String(row[4] || "").trim();
-        const matchUser = (rowHS === usernameHS.toUpperCase());
-        // Nếu có truyền usernameGV thì đối chiếu giáo viên sở hữu; nếu không có thì chỉ so khớp mã học sinh
-        const matchGV = !usernameGV || isSameTeacherAccount(rowGV, usernameGV);
-        if (matchUser && matchGV) {
-          if (!deletedName) deletedName = String(row[1] || usernameHS);
-          sheetHubStudents.deleteRow(i + 1);
-          deletedInHub = true;
-        }
-      }
-    }
-
-    if (deletedInHS || deletedInHub) {
-      const whereMsg = (deletedInHS && deletedInHub)
-        ? "Sheet DATA_HOCSINH và Sheet HUB_STUDENTS (Trạm Trung Tâm)"
-        : (deletedInHub ? "Sheet HUB_STUDENTS (Trạm Trung Tâm)" : "Sheet DATA_HOCSINH");
-
+    if (deletedInHS) {
       return createJsonResponse({
         success: true,
-        message: "Đã xóa học sinh \"" + (deletedName || usernameHS) + "\" (" + usernameHS + ") khỏi " + whereMsg + " thành công!",
+        message: "Đã xóa học sinh \"" + (deletedName || usernameHS) + "\" (" + usernameHS + ") khỏi Sheet DATA_HOCSINH thành công!",
         usernameHS: usernameHS,
-        deletedInHS: deletedInHS,
-        deletedInHub: deletedInHub
+        deletedInHS: true
       });
     } else {
       return createJsonResponse({
         success: false,
-        message: "Không tìm thấy học sinh có mã \"" + usernameHS + "\" trên Sheet DATA_HOCSINH hoặc HUB_STUDENTS!"
+        message: "Không tìm thấy học sinh có mã \"" + usernameHS + "\" trên Sheet DATA_HOCSINH!"
       });
     }
   } catch (err) {
@@ -5068,14 +4853,13 @@ function handleDeleteStudent(payload) {
 }
 
 /**
- * Chỉnh sửa thông tin học sinh trong Sheet DATA_HOCSINH và Sheet HUB_STUDENTS (Trạm Trung Tâm)
+ * Chỉnh sửa thông tin học sinh trong Sheet DATA_HOCSINH
  * Payload: { action: "updateStudent", oldUsername, username, hoTen, lop, ngaySinh, gioiTinh, truong, password, usernameGV }
  */
 function handleUpdateStudent(payload) {
   try {
     const ss = getSpreadsheet();
     const sheetHS = ss.getSheetByName(SHEETS.HOCSINH);
-    const sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS || "HUB_STUDENTS");
 
     const oldUsername = String(payload.oldUsername || payload.username || "").trim();
     const newUsername = String(payload.username || payload.newUsername || oldUsername).trim();
@@ -5085,7 +4869,6 @@ function handleUpdateStudent(payload) {
     const gioiTinh = String(payload.gioiTinh || "").trim();
     const truong = String(payload.truong || "").trim();
     const password = String(payload.password || "").trim();
-    const usernameGV = String(payload.usernameGV || "").trim();
 
     if (!oldUsername) {
       return createJsonResponse({ success: false, message: "Thiếu mã tài khoản học sinh cần chỉnh sửa!" });
@@ -5101,9 +4884,7 @@ function handleUpdateStudent(payload) {
     }
 
     const lopToSave = lop.includes("/") ? "'" + lop : lop;
-    const nowStr = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm:ss");
     let updatedInHS = false;
-    let updatedInHub = false;
 
     // 1. Cập nhật trên Sheet DATA_HOCSINH (nếu có trên Sheet này)
     if (sheetHS) {
@@ -5135,28 +4916,7 @@ function handleUpdateStudent(payload) {
       }
     }
 
-    // 2. Cập nhật trên Sheet HUB_STUDENTS (Trạm Trung Tâm)
-    if (sheetHubStudents) {
-      const hubData = sheetHubStudents.getDataRange().getValues();
-      for (let i = 1; i < hubData.length; i++) {
-        const rowHS = String(hubData[i][0] || "").trim().toUpperCase();
-        const rowGV = String(hubData[i][4] || "").trim();
-        const matchUser = (rowHS === oldUsername.toUpperCase());
-        const matchGV = !usernameGV || isSameTeacherAccount(rowGV, usernameGV);
-        if (matchUser && matchGV) {
-          const r = i + 1;
-          sheetHubStudents.getRange(r, 1).setValue(newUsername);
-          sheetHubStudents.getRange(r, 2).setValue(hoTen);
-          sheetHubStudents.getRange(r, 3).setValue(lopToSave);
-          if (truong) sheetHubStudents.getRange(r, 4).setValue(truong);
-          sheetHubStudents.getRange(r, 7).setValue(nowStr);
-          updatedInHub = true;
-          break;
-        }
-      }
-    }
-
-    // 3. Nếu đổi mã tài khoản, cập nhật cả kết quả thi cũ trong DATA_KETQUA & DATA_TULUAN
+    // 2. Nếu đổi mã tài khoản, cập nhật cả kết quả thi cũ trong DATA_KETQUA & DATA_TULUAN
     if (newUsername.toUpperCase() !== oldUsername.toUpperCase()) {
       try {
         const sheetKQ = ss.getSheetByName(SHEETS.KETQUA);
@@ -5187,13 +4947,11 @@ function handleUpdateStudent(payload) {
       } catch (eTL) {}
     }
 
-    const whereMsg = (updatedInHS && updatedInHub)
-      ? "Sheet DATA_HOCSINH và HUB_STUDENTS (Trạm Trung Tâm)"
-      : (updatedInHub ? "Sheet HUB_STUDENTS (Trạm Trung Tâm)" : "Sheet DATA_HOCSINH");
-
     return createJsonResponse({
       success: true,
-      message: "Đã cập nhật thông tin học sinh \"" + hoTen + "\" (" + newUsername + ") trên " + whereMsg + " thành công!",
+      message: updatedInHS
+        ? "Đã cập nhật thông tin học sinh \"" + hoTen + "\" (" + newUsername + ") trên Sheet DATA_HOCSINH thành công!"
+        : "Đã xử lý cập nhật thông tin học sinh \"" + hoTen + "\" (" + newUsername + ").",
       student: {
         username: newUsername,
         oldUsername: oldUsername,
@@ -5331,7 +5089,7 @@ function handleAddStudent(payload) {
  */
 
 /**
- * Lấy danh sách tất cả các lớp trong toàn trường (từ DATA_GIAOVIEN, HUB_SERVERS, HUB_STUDENTS, DATA_HOCSINH)
+ * Lấy danh sách tất cả các lớp trong toàn trường (từ DATA_GIAOVIEN, HUB_SERVERS, DATA_HOCSINH)
  * kèm theo danh bạ URL máy chủ của từng Giáo viên phụ trách từng lớp để phục vụ nạp dữ liệu động từ Sheet của GV
  */
 function handleGetTransferClassesAndStudents(payload) {
@@ -5340,7 +5098,6 @@ function handleGetTransferClassesAndStudents(payload) {
     const sheetHS = ss.getSheetByName(SHEETS.HOCSINH);
     const sheetGV = ss.getSheetByName(SHEETS.GIAOVIEN);
     const sheetHubServers = ss.getSheetByName(SHEETS.HUB_SERVERS);
-    const sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS || "HUB_STUDENTS");
 
     const cleanKey = function(str) {
       return String(str || "").trim().toLowerCase().replace(/^0+/, "");
@@ -5439,38 +5196,7 @@ function handleGetTransferClassesAndStudents(payload) {
       }
     }
 
-    // 3. Quét lớp từ HUB_STUDENTS (bổ sung thêm lớp và định tuyến nếu có)
-    if (sheetHubStudents) {
-      const hubData = sheetHubStudents.getDataRange().getValues();
-      for (let i = 1; i < hubData.length; i++) {
-        const rawLop = formatClassValue(hubData[i][2]).trim().toUpperCase();
-        if (rawLop) {
-          classSet.add(rawLop);
-          const stGv = String(hubData[i][4] || "").trim();
-          const stUrl = String(hubData[i][5] || "").trim();
-          if (stGv && stUrl) {
-            if (!classTeachersMap[rawLop]) classTeachersMap[rawLop] = [];
-            const exists = classTeachersMap[rawLop].some(function(t) {
-              return isSameTeacherAccount(t.maGV, stGv);
-            });
-            if (!exists) {
-              const ck = cleanKey(stGv);
-              const tServer = teacherServers[ck] || {};
-              classTeachersMap[rawLop].push({
-                maGV: stGv,
-                hoTenGV: tServer.hoTenGV || stGv,
-                monDay: "Bộ môn",
-                truong: String(hubData[i][3] || "").trim(),
-                serverUrl: stUrl,
-                sheetUrl: tServer.sheetUrl || ""
-              });
-            }
-          }
-        }
-      }
-    }
-
-    // 4. Quét lớp và danh sách học sinh từ DATA_HOCSINH Trung Tâm (làm dữ liệu nền)
+    // 3. Quét lớp và danh sách học sinh từ DATA_HOCSINH Trung Tâm (làm dữ liệu nền)
     const centralStudents = [];
     const classCountMap = {};
 
@@ -5675,7 +5401,6 @@ function handleGetTransferStudentsByClass(payload) {
 /**
  * Xử lý chuyển lớp cho học sinh:
  * - Cập nhật và sắp xếp lại vị trí STT dòng trong DATA_HOCSINH
- * - Cập nhật HUB_STUDENTS định tuyến giáo viên mới
  * - Cập nhật toàn bộ điểm thi trắc nghiệm trong DATA_KETQUA
  * - Cập nhật toàn bộ bài làm tự luận trong DATA_TULUAN
  * - Tự động đồng bộ và cập nhật sang các Sheet Google của Giáo viên liên quan
@@ -5687,8 +5412,6 @@ function handleTransferStudentClass(payload) {
     const sheetKQ = ss.getSheetByName(SHEETS.KETQUA);
     const sheetTL = ss.getSheetByName(SHEETS.TULUAN);
     const sheetHub = ss.getSheetByName(SHEETS.HUB_SERVERS);
-    const sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS || "HUB_STUDENTS");
-    const sheetGV = ss.getSheetByName(SHEETS.GIAOVIEN);
 
     const usernameHS = String(payload.usernameHS || "").trim();
     const oldClass = formatClassValue(payload.oldClass || "").trim().toUpperCase();
@@ -5788,54 +5511,7 @@ function handleTransferStudentClass(payload) {
       }
     }
 
-    // 2. Cập nhật HUB_STUDENTS (Trạm Trung Tâm)
-    let newTeacherUser = "";
-    let newTeacherServerUrl = "";
-    if (sheetGV) {
-      ensureGiaoVienSheetColumns(sheetGV);
-      const gvCols = getGiaoVienColMap(sheetGV);
-      const gvData = sheetGV.getDataRange().getValues();
-      for (let i = 1; i < gvData.length; i++) {
-        const tClasses = String(gvData[i][gvCols.colClass] || "").split(/[,;\s]+/).map(function(s) {
-          return s.trim().toUpperCase();
-        });
-        if (tClasses.includes(newClass)) {
-          newTeacherUser = String(gvData[i][gvCols.colUser] || "").trim();
-          break;
-        }
-      }
-    }
-
-    if (sheetHub && newTeacherUser) {
-      const hubData = sheetHub.getDataRange().getValues();
-      for (let i = 1; i < hubData.length; i++) {
-        if (isSameTeacherAccount(hubData[i][0], newTeacherUser)) {
-          newTeacherServerUrl = String(hubData[i][3] || "").trim();
-          break;
-        }
-      }
-    }
-
-    if (sheetHubStudents) {
-      const nowStr = Utilities.formatDate(new Date(), "Asia/Ho_Chi_Minh", "dd/MM/yyyy HH:mm:ss");
-      const hubStData = sheetHubStudents.getDataRange().getValues();
-      let foundHubRow = -1;
-      for (let i = 1; i < hubStData.length; i++) {
-        if (isSameStudentAccount(hubStData[i][0], usernameHS)) {
-          foundHubRow = i + 1;
-          break;
-        }
-      }
-      if (foundHubRow !== -1) {
-        sheetHubStudents.getRange(foundHubRow, 3).setValue(lopToSave);
-        if (studentFullName) sheetHubStudents.getRange(foundHubRow, 2).setValue(studentFullName);
-        if (newTeacherUser) sheetHubStudents.getRange(foundHubRow, 5).setValue(newTeacherUser);
-        if (newTeacherServerUrl) sheetHubStudents.getRange(foundHubRow, 6).setValue(newTeacherServerUrl);
-        sheetHubStudents.getRange(foundHubRow, 7).setValue(nowStr);
-      }
-    }
-
-    // 3. Cập nhật DATA_KETQUA trên Sheet Trung Tâm & thu thập để đồng bộ sang Sheet GV
+    // 2. Cập nhật DATA_KETQUA trên Sheet Trung Tâm & thu thập để đồng bộ sang Sheet GV
     let kqUpdatedCount = 0;
     const studentKetQuaRows = [];
     if (sheetKQ) {
@@ -5955,26 +5631,6 @@ function handleGetAdminTeachers(payload) {
     const cols = getGiaoVienColMap(sheetGV);
     const data = sheetGV.getDataRange().getValues();
 
-    // Lập bản đồ tra cứu lớp từ HUB_STUDENTS phòng trường hợp trên DATA_GIAOVIEN chưa có lớp
-    const hubClassMap = {};
-    try {
-      const sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS);
-      if (sheetHubStudents) {
-        const hsData = sheetHubStudents.getDataRange().getValues();
-        for (let j = 1; j < hsData.length; j++) {
-          const maGV = String(hsData[j][4] || "").trim().toLowerCase();
-          const lopHS = formatClassValue(hsData[j][2] || "").trim();
-          if (maGV && lopHS) {
-            if (!hubClassMap[maGV]) hubClassMap[maGV] = [];
-            if (!hubClassMap[maGV].includes(lopHS)) hubClassMap[maGV].push(lopHS);
-            const clean = maGV.replace(/^0+/, "");
-            if (!hubClassMap[clean]) hubClassMap[clean] = [];
-            if (!hubClassMap[clean].includes(lopHS)) hubClassMap[clean].push(lopHS);
-          }
-        }
-      }
-    } catch (eHsMap) {}
-
     const teachers = [];
 
     for (let i = 1; i < data.length; i++) {
@@ -5988,13 +5644,7 @@ function handleGetAdminTeachers(payload) {
       const quyenVal = cols.colRole >= 0 ? String(row[cols.colRole] || "").trim().toLowerCase() : "";
       const isAdmin = (quyenVal === "admin");
 
-      let lopVal = String(row[cols.colClass] || "").trim();
-      if (!lopVal && !isAdmin) {
-        const fromHub = hubClassMap[rawUser.toLowerCase()] || hubClassMap[rawUser.replace(/^0+/, "").toLowerCase()];
-        if (fromHub && fromHub.length > 0) {
-          lopVal = fromHub.join(", ");
-        }
-      }
+      const lopVal = String(row[cols.colClass] || "").trim();
 
       const isBghUser = (quyenVal || "").includes("bgh");
       teachers.push({
@@ -6378,27 +6028,6 @@ function handleSaveHubServer(payload) {
     } else {
       const maGVToSave = maGV.startsWith("0") ? "'" + maGV : maGV;
       sheetHub.appendRow([maGVToSave, hoTenGV, truong, serverUrl, trangThai, nowStr]);
-    }
-
-    // Đồng thời cập nhật URL mới sang HUB_STUDENTS nếu có học sinh đang kết nối với GV này
-    if (serverUrl) {
-      try {
-        const sheetHubStudents = ss.getSheetByName(SHEETS.HUB_STUDENTS);
-        if (sheetHubStudents) {
-          const hsData = sheetHubStudents.getDataRange().getValues();
-          let hsUpdated = false;
-          for (let h = 1; h < hsData.length; h++) {
-            if (isSameTeacherAccount(hsData[h][4], maGV)) {
-              hsData[h][5] = serverUrl;
-              hsData[h][6] = nowStr;
-              hsUpdated = true;
-            }
-          }
-          if (hsUpdated) {
-            sheetHubStudents.getRange(1, 1, hsData.length, hsData[0].length).setValues(hsData);
-          }
-        }
-      } catch (eHs) {}
     }
 
     return createJsonResponse({

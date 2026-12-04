@@ -37,7 +37,7 @@ function mergeServerExamsWithLocalCache(serverExams, localExams) {
  * Xử lý Xóa học sinh khi click icon thùng rác
  */
 async function handleDeleteStudentAction(u, name, btn) {
-  const confirmDel = confirm(`⚠️ XÁC NHẬN XÓA HỌC SINH:\n\nBạn có chắc chắn muốn XÓA học sinh "${name}" (Mã tài khoản: ${u}) khỏi danh sách?\n\nHọc sinh này sẽ bị xóa đồng thời trên Sheet của Giáo viên và Sheet HUB_STUDENTS (Trạm Trung Tâm)!`);
+  const confirmDel = confirm(`⚠️ XÁC NHẬN XÓA HỌC SINH:\n\nBạn có chắc chắn muốn XÓA học sinh "${name}" (Mã tài khoản: ${u}) khỏi danh sách?`);
   if (!confirmDel) return;
 
   const origHtml = btn.innerHTML;
@@ -56,8 +56,7 @@ async function handleDeleteStudentAction(u, name, btn) {
         body: JSON.stringify({
           action: "deleteStudent",
           usernameHS: u,
-          usernameGV: curUsername,
-          hubUrl: (typeof DEFAULT_GAS_API_URL === "string") ? DEFAULT_GAS_API_URL : ""
+          usernameGV: curUsername
         })
       });
       const text = await response.text();
@@ -78,39 +77,7 @@ async function handleDeleteStudentAction(u, name, btn) {
     }
 
     if (res && res.success) {
-      // 2. Nếu máy chủ hiện tại khác Trạm Trung Tâm -> Đồng thời xóa học sinh trên Sheet HUB_STUDENTS của Trạm Trung Tâm
-      if (typeof DEFAULT_GAS_API_URL === "string" && DEFAULT_GAS_API_URL && API_URL !== DEFAULT_GAS_API_URL) {
-        try {
-          let hubDone = false;
-          try {
-            const hResp = await fetch(DEFAULT_GAS_API_URL, {
-              method: "POST",
-              headers: { "Content-Type": "text/plain;charset=utf-8" },
-              body: JSON.stringify({
-                action: "deleteStudent",
-                usernameHS: u,
-                usernameGV: curUsername
-              })
-            });
-            const hTxt = await hResp.text();
-            if (hTxt && !hTxt.trim().startsWith("<")) {
-              const hJson = JSON.parse(hTxt);
-              if (hJson && hJson.success) hubDone = true;
-            }
-          } catch (ePostHub) {
-            console.warn("POST xóa HS trên Hub thất bại, dùng GET fallback:", ePostHub);
-          }
-
-          if (!hubDone) {
-            const gHubUrl = `${DEFAULT_GAS_API_URL}?action=deleteStudent&usernameHS=${encodeURIComponent(u)}&usernameGV=${encodeURIComponent(curUsername)}&_t=${Date.now()}`;
-            await fetch(gHubUrl);
-          }
-        } catch (eHub) {
-          console.warn("Lỗi khi đồng bộ xóa HS lên Trạm Trung Tâm:", eHub);
-        }
-      }
-
-      showToast("Thành công", `Đã xóa học sinh "${name}" khỏi Google Sheets và Trạm Trung Tâm (HUB_STUDENTS)!`, "success", 3500);
+      showToast("Thành công", `Đã xóa học sinh "${name}" khỏi Google Sheets thành công!`, "success", 3500);
       currentTeacherStudents = currentTeacherStudents.filter(s => s.username.toUpperCase() !== u.toUpperCase());
       saveCachedTeacherStudents(currentTeacherStudents, teacherAllClassesList);
       applyStudentFilters();
@@ -13441,8 +13408,7 @@ function initEditStudentModal() {
           ngaySinh: ngaySinh,
           password: password,
           truong: truong,
-          usernameGV: curGV,
-          hubUrl: (typeof DEFAULT_GAS_API_URL === "string") ? DEFAULT_GAS_API_URL : ""
+          usernameGV: curGV
         };
 
         // 1. Gửi lệnh cập nhật đến máy chủ hiện tại (Sheet riêng hoặc Sheet trung tâm)
@@ -13484,47 +13450,7 @@ function initEditStudentModal() {
         }
 
         if (res && res.success) {
-          // 2. Nếu máy chủ hiện tại khác Trạm Trung Tâm -> Đồng thời cập nhật dữ liệu trực tiếp lên Trạm Trung Tâm (HUB_STUDENTS)
-          if (API_URL !== DEFAULT_GAS_API_URL && typeof DEFAULT_GAS_API_URL === "string" && DEFAULT_GAS_API_URL) {
-            try {
-              let hubDone = false;
-              try {
-                const hResp = await fetch(DEFAULT_GAS_API_URL, {
-                  method: "POST",
-                  headers: { "Content-Type": "text/plain;charset=utf-8" },
-                  body: JSON.stringify(payload)
-                });
-                const hTxt = await hResp.text();
-                if (hTxt && !hTxt.trim().startsWith("<")) {
-                  const hJson = JSON.parse(hTxt);
-                  if (hJson && hJson.success) hubDone = true;
-                }
-              } catch (eHubPost) {
-                console.warn("POST sửa HS lên Hub thất bại, dùng GET fallback:", eHubPost);
-              }
-
-              if (!hubDone) {
-                const hubParams = new URLSearchParams({
-                  action: "updateStudent",
-                  oldUsername: oldUsername,
-                  username: newUsername,
-                  hoTen: hoTen,
-                  lop: lop,
-                  gioiTinh: gioiTinh,
-                  ngaySinh: ngaySinh,
-                  password: password,
-                  truong: truong,
-                  usernameGV: curGV,
-                  _t: Date.now()
-                });
-                await fetch(`${DEFAULT_GAS_API_URL}?${hubParams.toString()}`);
-              }
-            } catch (eHub) {
-              console.warn("Lỗi đồng bộ sửa HS lên Trạm Trung Tâm:", eHub);
-            }
-          }
-
-          // 3. Cập nhật danh sách trong bộ nhớ
+          // 2. Cập nhật danh sách trong bộ nhớ
           const stIdx = currentTeacherStudents.findIndex(s => (s.username || "").toUpperCase() === oldUsername.toUpperCase());
           if (stIdx !== -1) {
             currentTeacherStudents[stIdx] = {
@@ -13555,7 +13481,7 @@ function initEditStudentModal() {
 
           // Đóng modal & hiển thị thông báo thành công
           closeEditStudentModal();
-          showToast("Thành công ✅", `Đã cập nhật thông tin học sinh "${hoTen}" lên Google Sheets và Trạm Trung Tâm!`, "success", 4000);
+          showToast("Thành công ✅", `Đã cập nhật thông tin học sinh "${hoTen}" lên Google Sheets thành công!`, "success", 4000);
         } else {
           showAlert(res ? res.message : "Không thể cập nhật học sinh lên Google Sheets! Vui lòng kiểm tra lại.");
         }
@@ -14266,16 +14192,9 @@ function initCentralHubModal() {
           updateServerStatusBadgeUI();
         }
 
-        // BƯỚC 2: CHUẨN BỊ VÀ GỬI DANH SÁCH HỌC SINH MỚI LÊN TRẠM TRUNG TÂM (HUB)
+        // BƯỚC 2: ĐỒNG BỘ MÁY CHỦ & LỚP GIẢNG DẠY LÊN TRẠM TRUNG TÂM (HUB_SERVERS)
         if (btnExecuteHubSyncText) btnExecuteHubSyncText.textContent = "Đang đồng bộ lên Hub...";
-        setHubStatus("loading", `⏳ Đang nén danh bạ (${currentTeacherStudents.length} học sinh) và đồng bộ lên Trạm Trung Tâm...`);
-
-        const studentsToSend = (Array.isArray(currentTeacherStudents) ? currentTeacherStudents : []).map(s => ({
-          username: s.username || "",
-          hoTen: s.hoTen || "",
-          lop: s.lop || "",
-          truong: s.truong || (currentTeacher ? currentTeacher.truong : "") || ""
-        }));
+        setHubStatus("loading", "⏳ Đang đồng bộ thông tin máy chủ & lớp giảng dạy lên Trạm Trung Tâm...");
 
         const freshClassesStrSync = (currentTeacherStudents && currentTeacherStudents.length > 0)
           ? [...new Set(currentTeacherStudents.map(s => s.lop).filter(Boolean))].join(", ")
@@ -14288,7 +14207,7 @@ function initCentralHubModal() {
           truong: currentTeacher.truong || "",
           lopGiangDay: freshClassesStrSync,
           serverUrl: inputUrl,
-          students: studentsToSend
+          students: []
         };
 
         const resp = await fetch(DEFAULT_GAS_API_URL, {
@@ -14331,11 +14250,8 @@ function initCentralHubModal() {
             } catch (eVerSync) {}
           }
 
-          const syncDetail = (res.updatedCount !== undefined && res.addedCount !== undefined)
-            ? `<br>📊 <em>Chi tiết: Đã cập nhật URL cho <strong>${res.updatedCount}</strong> học sinh cũ | Thêm mới <strong>${res.addedCount}</strong> học sinh.</em>`
-            : "";
-          setHubStatus("success", `🎉 <strong>ĐỒNG BỘ THÀNH CÔNG RỰC RỠ!</strong>${syncedVersionMsg}<br>${res.message || "Đã ghi nhận máy chủ và danh bạ học sinh lên Trạm Trung Tâm."}${syncDetail}<br><small>Học sinh khi đăng nhập chỉ cần gõ tài khoản là hệ thống tự động kết nối vào đúng Google Sheet của Thầy/Cô!</small>`);
-          showToast("Đồng bộ thành công! 🌐", res.message || `Đã đồng bộ ${studentsToSend.length} học sinh lên Trạm Trung Tâm!`, "success", 6000);
+          setHubStatus("success", `🎉 <strong>ĐỒNG BỘ THÀNH CÔNG RỰC RỠ!</strong>${syncedVersionMsg}<br>${res.message || "Đã ghi nhận máy chủ kết nối & lớp giảng dạy lên Trạm Trung Tâm (HUB_SERVERS)."}`);
+          showToast("Đồng bộ thành công! 🌐", res.message || "Đã đồng bộ máy chủ kết nối lên Trạm Trung Tâm!", "success", 6000);
           try { loadTeacherExams(false); } catch (eExams) {}
         } else {
           throw new Error(res ? res.message : "Trạm Trung Tâm phản hồi lỗi không xác định!");
